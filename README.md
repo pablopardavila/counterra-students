@@ -1,4 +1,4 @@
-# COUNTERRA: for students
+# COUNTERRA -- Students' version
 
 **A classroom game about insurgency, terrorism and the state.**
 Seminar *Conflict & Violence*, Universidad Carlos III de Madrid. Teaching Innovation Project.
