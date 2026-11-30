@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COUNTERRA interactive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;600;800&family=Roboto+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool: the printed game laid out on a table, explained move by move
+   IDEA a real game table: Group's hand at the far side, the A3 board in the middle, decks beside it, State's hand at the near side
+   PICTURE the printed board (same vector drawing) with live tokens and markers, flanked by the decks and the turn guide
+   COLOUR table felt green-grey ground, board white, State blue #1D4E89, Group burnt orange #B8400E, events charcoal
+   TYPE Archivo Black + Inter + Roboto Condensed, as printed
+   LAYOUT laptop: hands above and below, board centre, guide and decks left, last move and region right; phone: guide, event, board, hands, notes */
+:root{color-scheme:light dark;--bg:light-dark(#e9ece6,#15181a);--ink:light-dark(#16181a,#eceef0);--mut:light-dark(#555c62,#a3a9b0);--line:light-dark(#cdd2cb,#33373b);--pan:light-dark(#ffffff,#1d2124);--st:#1D4E89;--st2:light-dark(#dbe6f3,#1b2d44);--gr:#B8400E;--gr2:light-dark(#f7e2d6,#3d2416);--ev:#3f3f46;--hl:#e0a800;--stT:light-dark(#1D4E89,#8db6ea);--grT:light-dark(#B8400E,#f2a27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;min-height:42px;border-radius:8px;border:1px solid var(--line);background:var(--pan);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--pan);border-color:var(--ink);font-weight:800}
+button:disabled{opacity:.4;cursor:default}
+header{background:#111;color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px max(16px,2vw)}
+header h1{font:28px "Archivo Black",sans-serif;letter-spacing:.05em;margin:0}
+header .sub{font-size:13px;color:#bbb}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+.ctl label{font-size:13px;color:#ccc;display:flex;align-items:center;gap:6px}
+.ctl select,.ctl button{background:#222;color:#fff;border-color:#444}
+.ctl button.pri{background:#fff;color:#111}
+.table{display:grid;gap:14px;padding:14px max(16px,2vw) 28px;max-width:1680px;margin:0 auto;
+ grid-template-columns:minmax(230px,280px) minmax(0,1fr) minmax(250px,320px);
+ grid-template-areas:"ghand ghand ghand" "left board right" "shand shand shand" "log log log"}
+.ghand{grid-area:ghand}.shand{grid-area:shand}.left{grid-area:left}.right{grid-area:right}.boardc{grid-area:board}.logc{grid-area:log}
+.left,.right{display:flex;flex-direction:column;gap:12px}
+.panel{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.panel h2{font:17px "Archivo Black",sans-serif;margin:0 0 6px}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.tag{font-size:13px;color:var(--mut)}
+.bwrap{border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.bin svg{display:block;width:100%;height:auto}
+svg .disp{font-family:"Archivo Black",sans-serif}
+svg .cond{font-family:"Roboto Condensed",sans-serif}
+svg .mono{font-family:"DejaVu Sans Mono",monospace}
+.hit{cursor:pointer;fill:transparent}
+.legal{fill:rgba(224,168,0,.16);stroke:#e0a800;stroke-width:1.6}
+.flash{fill:none;stroke:#e0a800;stroke-width:2.2;animation:fl 1.4s ease-out forwards}
+@keyframes fl{0%{stroke-opacity:1}100%{stroke-opacity:.15}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.side-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.side-h h2{font:18px "Archivo Black",sans-serif;margin:0}
+.side-h .chipx{font-weight:800;font-size:14px;padding:3px 10px;border-radius:14px;white-space:nowrap}
+.side-h.S .chipx{background:var(--st2)}.side-h.G .chipx{background:var(--gr2)}
+.side-h.on h2::after{content:"  ◀";color:var(--hl)}
+.hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;border:1px solid #888;border-radius:7px;background:#fff;color:#1a1a1a;overflow:hidden;min-height:196px;position:relative;box-shadow:0 2px 4px rgba(0,0,0,.12);transition:transform .25s}
+.card.can{cursor:pointer}
+.card.can:hover{transform:translateY(-3px)}
+.card:focus-visible{outline:3px solid var(--hl)}
+.card .band{color:#fff;padding:6px 8px 7px}
+.card .band small{display:block;font:700 10.5px "Roboto Condensed",sans-serif;letter-spacing:.06em}
+.card .band b{font:15px/1.05 "Archivo Black",sans-serif}
+.card.S .band{background:var(--st)}
+.card.G .band,.card.O .band{background-color:var(--gr);background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.2) 0 4px,transparent 4px 10px)}
+.card.E .band{background-color:var(--ev);background-image:radial-gradient(rgba(255,255,255,.25) 1px,transparent 1.4px);background-size:7px 7px}
+.card.P .band{background:#111}.card.O .band{background:#111}
+.card .body{padding:7px 8px 8px;font-size:12.5px;line-height:1.3}
+.card .body p{margin:0 0 5px}
+.card .echo{margin-top:auto;padding:5px 8px 7px;border-top:1px solid #ccc;font-size:11.5px;color:#333}
+.card.sel{outline:4px solid var(--hl)}
+.card.played{transform:rotate(-3deg);opacity:.55}
+.card.played::after{content:attr(data-st);position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);font:800 14px Inter;color:#a11;border:2px solid #a11;padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.85)}
+.card.justnow{outline:4px solid var(--hl);opacity:.9}
+.card.off{opacity:.5}
+.card .why{font-size:11.5px;color:#a33;font-weight:700}
+.steps{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 10px}
+.chip{font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:14px;border:1.5px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.S{border-color:var(--st)}.chip.G{border-color:var(--gr)}
+.chip.on{background:var(--hl);border-color:var(--hl);color:#111}
+.chip.done{opacity:.45}
+.go{display:flex;gap:8px;flex-wrap:wrap}
+.go .pri{flex:1}
+.now{font-size:16px;font-weight:800;margin:4px 0 8px}
+.now.S{color:var(--stT)}.now.G{color:var(--grT)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.decks{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;align-items:start}
+.pile{position:relative;height:136px}
+.pile span{position:absolute;inset:0;border-radius:7px;background-color:var(--ev);background-image:radial-gradient(rgba(255,255,255,.25) 1px,transparent 1.4px);background-size:7px 7px;border:1px solid #222;display:grid;place-items:center;color:#fff;font:13px "Archivo Black",sans-serif;text-align:center}
+.pile b{position:absolute;bottom:-22px;left:0;right:0;text-align:center;font-size:12.5px;color:var(--mut);font-weight:600}
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.setup .card{min-height:170px}
+.setup .card .body{font-size:11.5px}
+.last{border-left:8px solid var(--line)}
+.last.S{border-left-color:var(--st)}.last.G{border-left-color:var(--gr)}.last.E{border-left-color:#555}.last.C{border-left-color:var(--hl)}
+.last .big{font-size:16.5px;font-weight:800;line-height:1.35}
+.last .why{color:var(--mut);margin-top:4px}
+.log{max-height:260px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px 16px;font-size:14px}
+.log div{border-left:4px solid var(--line);padding:2px 0 2px 9px}
+.log div.S{border-color:var(--st)}.log div.G{border-color:var(--gr)}.log div.E{border-color:#555}.log div.C{border-color:var(--hl)}
+.log em{display:block;font-style:normal;color:var(--mut);font-size:13px}
+.insp dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;margin:6px 0 0;font-size:13.5px}
+.insp dt{font-weight:800}.insp dd{margin:0}
+.goal div{padding:8px 10px;border-radius:8px;font-size:13.5px;margin-top:6px}
+.goal .s{background:var(--st2)}.goal .g{background:var(--gr2)}
+details summary{cursor:pointer;font-weight:800}
+.mv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.mv label{display:flex;flex-direction:column;font-size:13px}
+@media(max-width:1250px){.table{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"left right" "board board" "ghand ghand" "shand shand" "log log"}}
+@media(max-width:760px){.table{grid-template-columns:minmax(0,1fr);grid-template-areas:"left" "board" "ghand" "shand" "right" "log"}.hand{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:22px}.ctl{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>COUNTERRA</h1><div class="sub" data-t="subtitle"></div></div>
+  <div class="ctl">
+    <label><span data-t="lblMode"></span><select id="mode"></select></label>
+    <label><span data-t="lblOrg"></span><select id="org"></select></label>
+    <label><span data-t="lblProf"></span><select id="prof"></select></label>
+    <button id="newg" class="pri" data-t="btnNew"></button>
+    <label><input type="checkbox" id="reveal"><span data-t="lblReveal"></span></label>
+    <select id="lang" aria-label="Language"><option value="es">Español</option><option value="en">English</option></select>
+  </div>
+</header>
+<div class="table">
+  <section class="panel ghand" id="ghand"></section>
+  <section class="left">
+    <div class="panel" id="turn"></div>
+    <div class="panel"><h2 data-t="deckTitle"></h2><div class="decks" id="decks"></div></div>
+    <div class="panel"><h2 data-t="setupTitle"></h2><div class="setup" id="setup"></div></div>
+  </section>
+  <section class="boardc">
+    <div class="bar"><button id="zo" aria-label="zoom out">−</button><button id="zf" data-t="fit"></button><button id="zi" aria-label="zoom in">+</button><span class="tag" data-t="boardHint"></span></div>
+    <div class="bwrap"><div class="bin" id="bin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" preserveAspectRatio="xMinYMin meet"><defs>
+<pattern id="hatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+  <rect width="2.4" height="2.4" fill="#fff"/><line x1="0" y1="0" x2="0" y2="2.4" stroke="#B8400E" stroke-width="0.9"/></pattern>
+<pattern id="dots" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#fff"/>
+  <circle cx="1.5" cy="1.5" r="0.45" fill="#3F3F46"/></pattern>
+<pattern id="pRough" width="7" height="6" patternUnits="userSpaceOnUse"><rect width="7" height="6" fill="#EFE8DA"/>
+  <path d="M1 5 2.6 2.4 4.2 5Z" fill="#CDBFA4"/></pattern>
+<pattern id="pOpen" width="6" height="4" patternUnits="userSpaceOnUse"><rect width="6" height="4" fill="#F1F2E4"/>
+  <line x1="0.5" y1="2" x2="3.5" y2="2" stroke="#CDD1A8" stroke-width="0.5"/></pattern>
+<pattern id="pUrban" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#ECECEE"/>
+  <rect x="0.6" y="0.6" width="1.6" height="1.6" fill="#D3D3D8"/></pattern>
+<pattern id="pSea" width="8" height="4" patternUnits="userSpaceOnUse"><rect width="8" height="4" fill="#EAF1F5"/>
+  <path d="M0 2.5 Q2 1 4 2.5 T8 2.5" fill="none" stroke="#B9CBD6" stroke-width="0.4"/></pattern>
+<pattern id="pVarnia" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="3" height="3" fill="#F3F3F3"/>
+  <line x1="0" y1="0" x2="0" y2="3" stroke="#D8D8D8" stroke-width="0.6"/></pattern>
+</defs><rect width="420" height="297" fill="#fff"/><rect x="0" y="0" width="420" height="24" fill="#1A1A1A"/><text x="10" y="17" font-size="13" class="disp" fill="#fff" letter-spacing="1.2">COUNTERRA</text><text x="112" y="11.2" font-size="3.6" fill="#fff" font-weight="600">Insurgency, terrorism and the state: a classroom game</text><text x="112" y="17.4" font-size="2.9" fill="#ccc">Situation map of the Republic of Counterra and the border with Varnia</text><rect x="300" y="6" width="112" height="12" fill="none" stroke="#fff" stroke-width="0.5" stroke-dasharray="1.5 1"/><text x="356" y="13.8" text-anchor="middle" font-size="3.1" class="mono" fill="#fff">BRIEFING MAP: CLASSROOM USE ONLY</text><path d="M0 24 H9 V254 H0Z" fill="url(#pSea)"/><text x="5" y="230" font-size="2.8" class="cond" fill="#6E8796" transform="rotate(-90 5 230)">SEA</text><path d="M9.21,30.13 L23.49,28.36 L37.77,30.94 L52.05,30.67 L66.33,31.89 L80.59,28.91 L94.87,29.87 L96.08,42.12 L93.19,54.35 L93.23,66.59 L95.01,78.84 L93.28,91.08 L94.61,103.33 L80.54,102.39 L66.47,102.40 L52.41,102.78 L38.35,103.98 L24.28,102.07 L10.21,103.57 L9.65,91.34 L8.73,79.11 L8.37,66.87 L8.54,54.63 L8.97,42.38Z" fill="url(#pRough)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="18.5" cy="38.5" r="4" fill="#1A1A1A"/><text x="18.5" y="40.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">5</text><text x="24.5" y="40.1" font-size="3.9" class="disp" fill="#1A1A1A">NORTHERN HIGHLANDS</text><g transform="translate(82.0,35.1) scale(0.25)" fill="#1A1A1A"><path d="M.8 22 8.2 7.5l3.9 6.8L16 4.5 23.2 22Z"/></g><text x="24.5" y="45.1" font-size="2.6" class="cond" font-weight="600" fill="#333">ROUGH, Ostari minority</text><rect x="14.0" y="52.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="15.2" y="54.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="14.5" y="75.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="31.5" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="43.8" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><path d="M44.199999999999996,70.10000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="56.1" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="68.4" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="14.5" y="85.97200000000001" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="31.5" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="43.8" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><rect x="56.1" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><path d="M56.5,80.30000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="68.4" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="14.5" y="96.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="31.5" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="39.25" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="47.8" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="55.55" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M48.199999999999996,90.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="64.1" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="71.85" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M94.87,29.87 L107.63,31.68 L120.40,32.04 L133.22,29.77 L145.96,32.46 L158.79,29.12 L171.54,31.03 L172.04,43.36 L172.70,55.70 L173.09,68.04 L171.30,80.43 L171.64,92.77 L173.31,105.08 L160.19,104.91 L147.06,104.94 L133.96,104.29 L120.82,104.89 L107.69,105.10 L94.61,103.33 L93.28,91.08 L95.01,78.84 L93.23,66.59 L93.19,54.35 L96.08,42.12Z" fill="url(#pRough)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="100.5" cy="38.5" r="4" fill="#1A1A1A"/><text x="100.5" y="40.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">7</text><text x="106.5" y="40.1" font-size="4.5" class="disp" fill="#1A1A1A">MINING HILLS</text><g transform="translate(164.0,35.1) scale(0.25)" fill="#1A1A1A"><path d="M.8 22 8.2 7.5l3.9 6.8L16 4.5 23.2 22Z"/></g><text x="106.5" y="45.1" font-size="2.6" class="cond" font-weight="600" fill="#333">ROUGH, Ostari minority</text><g transform="translate(106.5,46.7) scale(0.15)" fill="#1A1A1A"><path d="M6 3h12l4.5 6.5L12 22 1.5 9.5Z"/></g><text x="111.0" y="49.5" font-size="2.55" class="cond" font-weight="600" fill="#333">Lootable: gems</text><rect x="96.0" y="52.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="97.2" y="54.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="96.5" y="75.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="113.5" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="119.25" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="125.8" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="131.55" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><path d="M126.2,70.10000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="138.1" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="143.85" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="150.4" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="156.15" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="96.5" y="85.97200000000001" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="113.5" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="119.25" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="125.8" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="131.55" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><rect x="138.1" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="143.85" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><path d="M138.5,80.30000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="150.4" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="156.15" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="96.5" y="96.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="113.5" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="121.25" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="129.8" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="137.55" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M130.20000000000002,90.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="146.1" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="153.85" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M171.54,31.03 L185.40,29.09 L199.22,32.05 L213.07,30.40 L226.91,31.23 L240.75,31.01 L254.59,31.41 L254.50,43.20 L255.32,54.98 L253.43,66.81 L257.27,78.52 L258.02,90.30 L256.15,102.13 L242.32,101.82 L228.56,103.66 L214.71,103.04 L200.95,104.80 L187.16,105.72 L173.31,105.08 L171.64,92.77 L171.30,80.43 L173.09,68.04 L172.70,55.70 L172.04,43.36Z" fill="url(#pRough)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="182.5" cy="38.5" r="4" fill="#1A1A1A"/><text x="182.5" y="40.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">8</text><text x="188.5" y="40.1" font-size="4.5" class="disp" fill="#1A1A1A">BORDER VALLEY</text><g transform="translate(246.0,35.1) scale(0.25)" fill="#1A1A1A"><path d="M.8 22 8.2 7.5l3.9 6.8L16 4.5 23.2 22Z"/></g><text x="188.5" y="45.1" font-size="2.6" class="cond" font-weight="600" fill="#333">ROUGH</text><g transform="translate(188.5,46.7) scale(0.15)" fill="#1A1A1A"><path d="M12 2.5 22.5 12h-3v10.5h-15V12h-3Z"/></g><text x="193.0" y="49.5" font-size="2.55" class="cond" font-weight="600" fill="#333">Next to the Sanctuary</text><rect x="178.0" y="52.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="179.2" y="54.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="178.5" y="75.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="195.5" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="201.25" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><path d="M195.9,70.10000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="207.8" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="213.55" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><rect x="220.1" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="225.85" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="232.4" y="69.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="238.15" y="75.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="178.5" y="85.97200000000001" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="195.5" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="201.25" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="207.8" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="213.55" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><path d="M208.20000000000002,80.30000000000001 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="220.1" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="225.85" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="232.4" y="79.9" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="238.15" y="86.156" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="178.5" y="96.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="195.5" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="203.25" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="211.8" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="219.55" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M212.20000000000002,90.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="228.1" y="90.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="235.85" y="96.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M10.21,103.57 L24.28,102.07 L38.35,103.98 L52.41,102.78 L66.47,102.40 L80.54,102.39 L94.61,103.33 L94.67,115.48 L94.74,127.63 L92.78,139.67 L93.20,151.85 L90.37,163.83 L90.44,175.99 L77.11,178.05 L63.63,176.78 L50.32,179.29 L36.83,178.07 L23.40,177.81 L10.07,179.84 L8.07,167.13 L8.14,154.41 L10.26,141.71 L11.83,129.00 L8.25,116.28Z" fill="url(#pOpen)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="18.5" cy="112.5" r="4" fill="#1A1A1A"/><text x="18.5" y="114.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">3</text><text x="24.5" y="114.1" font-size="4.5" class="disp" fill="#1A1A1A">CENTRAL PLAINS</text><g transform="translate(82.0,109.1) scale(0.25)" fill="#1A1A1A"><circle cx="17.5" cy="6.5" r="3.4"/><path d="M1.5 13.5h21v2.2h-21Zm0 4h21v2.2h-21Zm0 4h21v1.6h-21Z"/></g><text x="24.5" y="119.1" font-size="2.6" class="cond" font-weight="600" fill="#333">OPEN</text><rect x="14.0" y="126.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="15.2" y="128.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="14.5" y="149.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="31.5" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="43.8" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><rect x="56.1" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><path d="M56.5,144.1 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="68.4" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="14.5" y="159.97199999999998" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="31.5" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><path d="M31.9,154.29999999999998 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="43.8" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><rect x="56.1" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="68.4" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="14.5" y="170.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="31.5" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="39.25" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><path d="M31.9,164.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="47.8" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="55.55" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><rect x="64.1" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="71.85" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M94.61,103.33 L107.69,105.10 L120.82,104.89 L133.96,104.29 L147.06,104.94 L160.19,104.91 L173.31,105.08 L175.22,116.91 L174.78,128.84 L175.98,140.70 L176.13,152.61 L174.81,164.59 L176.76,176.41 L162.38,174.91 L147.99,175.72 L133.61,175.03 L119.22,174.54 L104.83,175.80 L90.44,175.99 L90.37,163.83 L93.20,151.85 L92.78,139.67 L94.74,127.63 L94.67,115.48Z" fill="url(#pUrban)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="100.5" cy="112.5" r="4" fill="#1A1A1A"/><text x="100.5" y="114.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">1</text><text x="106.5" y="114.1" font-size="4.5" class="disp" fill="#1A1A1A">THE CAPITAL</text><g transform="translate(164.0,109.1) scale(0.25)" fill="#1A1A1A"><path fill-rule="evenodd" d="M1.5 22.5V10h6v12.5Zm7-0V3h7v19.5Zm8 0V13h6v9.5Z M10.3 5.5h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Z"/></g><text x="106.5" y="119.1" font-size="2.6" class="cond" font-weight="600" fill="#333">URBAN</text><rect x="96.0" y="126.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="97.2" y="128.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="96.5" y="149.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="113.5" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="119.25" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="125.8" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="131.55" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><rect x="138.1" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="143.85" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="150.4" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="156.15" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><path d="M150.8,144.1 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><text x="96.5" y="159.97199999999998" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="113.5" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="119.25" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><path d="M113.9,154.29999999999998 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="125.8" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="131.55" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><rect x="138.1" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="143.85" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="150.4" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="156.15" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="96.5" y="170.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="113.5" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="121.25" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><path d="M113.9,164.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="129.8" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="137.55" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><rect x="146.1" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="153.85" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M173.31,105.08 L187.16,105.72 L200.95,104.80 L214.71,103.04 L228.56,103.66 L242.32,101.82 L256.15,102.13 L255.07,114.98 L253.97,127.83 L255.70,140.68 L254.41,153.53 L256.08,166.38 L255.89,179.23 L242.69,178.98 L229.46,179.77 L216.38,176.25 L203.16,176.83 L189.95,176.92 L176.76,176.41 L174.81,164.59 L176.13,152.61 L175.98,140.70 L174.78,128.84 L175.22,116.91Z" fill="url(#pOpen)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="182.5" cy="112.5" r="4" fill="#1A1A1A"/><text x="182.5" y="114.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">4</text><text x="188.5" y="114.1" font-size="4.5" class="disp" fill="#1A1A1A">OIL CORRIDOR</text><g transform="translate(246.0,109.1) scale(0.25)" fill="#1A1A1A"><circle cx="17.5" cy="6.5" r="3.4"/><path d="M1.5 13.5h21v2.2h-21Zm0 4h21v2.2h-21Zm0 4h21v1.6h-21Z"/></g><text x="188.5" y="119.1" font-size="2.6" class="cond" font-weight="600" fill="#333">OPEN</text><g transform="translate(188.5,120.7) scale(0.15)" fill="#1A1A1A"><path d="M12 1.5S4.5 10.6 4.5 15.2a7.5 7.5 0 0 0 15 0C19.5 10.6 12 1.5 12 1.5Z"/></g><text x="193.0" y="123.5" font-size="2.55" class="cond" font-weight="600" fill="#333">Pipeline: extort for +3</text><rect x="178.0" y="126.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="179.2" y="128.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="178.5" y="149.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="195.5" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="201.25" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="207.8" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="213.55" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><path d="M208.20000000000002,144.1 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="220.1" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="225.85" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="232.4" y="143.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="238.15" y="149.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="178.5" y="159.97199999999998" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="195.5" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="201.25" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="207.8" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="213.55" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><path d="M208.20000000000002,154.29999999999998 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="220.1" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="225.85" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="232.4" y="153.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="238.15" y="160.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="178.5" y="170.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="195.5" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="203.25" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="211.8" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="219.55" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M212.20000000000002,164.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="228.1" y="164.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="235.85" y="170.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M10.07,179.84 L23.40,177.81 L36.83,178.07 L50.32,179.29 L63.63,176.78 L77.11,178.05 L90.44,175.99 L89.83,188.76 L92.45,201.34 L93.81,214.00 L92.97,226.78 L95.35,239.38 L94.76,252.14 L80.74,251.93 L66.74,254.59 L52.70,252.96 L38.67,252.18 L24.67,254.10 L10.64,253.02 L11.86,240.81 L10.57,228.63 L11.68,216.42 L9.65,204.24 L12.15,192.02Z" fill="url(#pUrban)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="18.5" cy="186.5" r="4" fill="#1A1A1A"/><text x="18.5" y="188.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">2</text><text x="24.5" y="188.1" font-size="4.5" class="disp" fill="#1A1A1A">PORT CITY</text><g transform="translate(82.0,183.1) scale(0.25)" fill="#1A1A1A"><path fill-rule="evenodd" d="M1.5 22.5V10h6v12.5Zm7-0V3h7v19.5Zm8 0V13h6v9.5Z M10.3 5.5h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Z"/></g><text x="24.5" y="193.1" font-size="2.6" class="cond" font-weight="600" fill="#333">URBAN</text><g transform="translate(24.5,194.7) scale(0.15)" fill="#1A1A1A"><path fill-rule="evenodd" d="M12 1.5a3 3 0 0 1 1.3 5.7V9H16v2.2h-2.7v8.6c3-.4 5.3-2.4 6-5.1l-2-.1 3.4-4.1 1.8 4.6-1.4-.1c-.8 4.6-4.6 7.9-9.1 7.9s-8.3-3.3-9.1-7.9l-1.4.1L3.3 10.5l3.4 4.1-2 .1c.7 2.7 3 4.7 6 5.1v-8.6H8V9h2.7V7.2A3 3 0 0 1 12 1.5Zm0 1.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z"/></g><text x="29.0" y="197.5" font-size="2.55" class="cond" font-weight="600" fill="#333">Port: extort for +3</text><rect x="14.0" y="200.0" width="74" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="15.2" y="202.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="14.5" y="223.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="31.5" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><rect x="43.8" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><rect x="56.1" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><path d="M56.5,218.1 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="68.4" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="14.5" y="233.97199999999998" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="31.5" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="37.25" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="43.8" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="49.55" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><path d="M44.199999999999996,228.29999999999998 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="56.1" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="61.85" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="68.4" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="74.15" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="14.5" y="244.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="31.5" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="39.25" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="47.8" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="55.55" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M48.199999999999996,238.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="64.1" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="71.85" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><path d="M90.44,175.99 L104.83,175.80 L119.22,174.54 L133.61,175.03 L147.99,175.72 L162.38,174.91 L176.76,176.41 L189.95,176.92 L203.16,176.83 L216.38,176.25 L229.46,179.77 L242.69,178.98 L255.89,179.23 L257.38,191.46 L254.36,203.71 L255.83,215.94 L254.74,228.18 L257.88,240.40 L256.27,252.65 L242.15,250.86 L227.94,254.11 L213.83,251.55 L199.71,250.09 L185.49,253.31 L171.38,251.07 L158.63,252.52 L145.82,249.80 L133.04,249.43 L120.29,250.74 L107.54,252.59 L94.76,252.14 L95.35,239.38 L92.97,226.78 L93.81,214.00 L92.45,201.34 L89.83,188.76Z" fill="url(#pRough)" stroke="#1A1A1A" stroke-width="0.55" stroke-linejoin="round"/><circle cx="141.5" cy="186.5" r="4" fill="#1A1A1A"/><text x="141.5" y="188.0" text-anchor="middle" font-size="4.4" fill="#fff" class="disp">6</text><text x="147.5" y="188.1" font-size="3.9" class="disp" fill="#1A1A1A">SOUTHERN JUNGLE</text><g transform="translate(205.0,183.1) scale(0.25)" fill="#1A1A1A"><path d="M.8 22 8.2 7.5l3.9 6.8L16 4.5 23.2 22Z"/></g><text x="147.5" y="193.1" font-size="2.6" class="cond" font-weight="600" fill="#333">ROUGH</text><g transform="translate(147.5,194.7) scale(0.15)" fill="#1A1A1A"><path d="M4.5 20C4 10 10.5 3.8 21.5 2.5 21 13.2 15 19.5 6.4 19.9L3.6 22.6 2.2 21.2Z"/></g><text x="152.0" y="197.5" font-size="2.55" class="cond" font-weight="600" fill="#333">Lootable: illicit crop</text><rect x="95.5" y="200.0" width="115.0" height="16" rx="1.5" fill="#fff" fill-opacity="0.55" stroke="#555" stroke-width="0.25" stroke-dasharray="1.2 0.9"/><text x="96.7" y="202.6" font-size="1.9" class="cond" fill="#777">units, decoys, Control, Harm</text><text x="137.5" y="223.772" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">REACH</text><rect x="154.5" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="160.25" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">0</text><path d="M154.9,218.1 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="166.8" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="172.55" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">1</text><rect x="179.1" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="184.85" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">2</text><rect x="191.4" y="217.7" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="197.15" y="223.956" text-anchor="middle" font-size="3.0" font-weight="700" fill="#1D4E89" class="cond">3</text><text x="137.5" y="233.97199999999998" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">GRIEVANCE</text><rect x="154.5" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="160.25" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">0</text><rect x="166.8" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="172.55" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">1</text><path d="M167.20000000000002,228.29999999999998 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="179.1" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="184.85" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">2</text><rect x="191.4" y="227.89999999999998" width="11.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="197.15" y="234.15599999999998" text-anchor="middle" font-size="3.0" font-weight="700" fill="#B8400E" class="cond">3</text><text x="137.5" y="244.172" font-size="2.55" font-weight="700" class="cond" fill="#1A1A1A">SUPPORT</text><rect x="154.5" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="162.25" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-STATE</text><rect x="170.8" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="178.55" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">NEUTRAL</text><path d="M171.20000000000002,238.5 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><rect x="187.1" y="238.1" width="15.5" height="9.2" rx="0.8" fill="#fff" stroke="#1A1A1A" stroke-width="0.25"/><text x="194.85" y="244.356" text-anchor="middle" font-size="2.25" font-weight="700" fill="#1A1A1A" class="cond">pro-GROUP</text><rect x="260" y="28" width="40" height="78" fill="url(#pVarnia)" stroke="#888" stroke-width="0.35" stroke-dasharray="2 1"/><text x="263" y="34" font-size="3.3" class="disp" fill="#555">VARNIA</text><text x="263" y="38.2" font-size="2.3" class="cond" fill="#555">neighbouring country</text><rect x="262.5" y="41" width="35" height="50" rx="2" fill="#fff" stroke="#1A1A1A" stroke-width="0.6"/><g transform="translate(264.5,43) scale(0.22916666666666666)" fill="#1A1A1A"><path d="M12 2.5 22.5 12h-3v10.5h-15V12h-3Z"/></g><text x="271.0" y="46.8" font-size="3.2" class="disp">SANCTUARY</text><text x="264.5" y="52" font-size="2.15" class="cond" font-weight="600">Only a Military Offensive can</text><text x="264.5" y="54.6" font-size="2.15" class="cond" font-weight="600">hit here, at +2 extra Pressure.</text><text x="264.5" y="57.2" font-size="2.15" class="cond" font-weight="600">Units here are not on the map.</text><rect x="264.5" y="59" width="31" height="29.5" rx="1.2" fill="none" stroke="#777" stroke-width="0.25" stroke-dasharray="1.2 .9"/><path d="M250,94 H262" stroke="#1A1A1A" stroke-width="0.8" marker-end="url(#)"/><path d="M262,92 l2.6,2 -2.6,2Z M250,92 l-2.6,2 2.6,2Z" fill="#1A1A1A"/><text x="256" y="100" text-anchor="middle" font-size="2.2" class="cond" font-weight="700">ONLY CROSSING</text><text x="260" y="112" font-size="3.2" class="disp">LEGEND</text><g transform="translate(260,116.0) scale(0.20833333333333334)" fill="#1A1A1A"><path fill-rule="evenodd" d="M1.5 22.5V10h6v12.5Zm7-0V3h7v19.5Zm8 0V13h6v9.5Z M10.3 5.5h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Zm-2.2 3h1.4v1.6h-1.4Zm2.2 0h1.4v1.6h-1.4Z"/></g><text x="266.5" y="119.8" font-size="2.5" class="cond" font-weight="600">Urban: never Controlled</text><g transform="translate(260,123.2) scale(0.20833333333333334)" fill="#1A1A1A"><circle cx="17.5" cy="6.5" r="3.4"/><path d="M1.5 13.5h21v2.2h-21Zm0 4h21v2.2h-21Zm0 4h21v1.6h-21Z"/></g><text x="266.5" y="127.0" font-size="2.5" class="cond" font-weight="600">Open</text><g transform="translate(260,130.4) scale(0.20833333333333334)" fill="#1A1A1A"><path d="M.8 22 8.2 7.5l3.9 6.8L16 4.5 23.2 22Z"/></g><text x="266.5" y="134.20000000000002" font-size="2.5" class="cond" font-weight="600">Rough: hard to search</text><g transform="translate(260,137.6) scale(0.20833333333333334)" fill="#1D4E89"><path d="M12 1.5 20.5 4.8V11c0 5.6-3.6 9.7-8.5 11.5C7.1 20.7 3.5 16.6 3.5 11V4.8Z"/></g><text x="266.5" y="141.4" font-size="2.5" class="cond" font-weight="600">State</text><g transform="translate(260,144.8) scale(0.20833333333333334)" fill="#B8400E"><path d="M12 2.5 22.5 20.5H1.5Z"/></g><text x="266.5" y="148.60000000000002" font-size="2.5" class="cond" font-weight="600">Armed Group</text><g transform="translate(260,152.0) scale(0.20833333333333334)" fill="#1A1A1A"><path d="M5 1.5h2.2v1.6H20l-3.2 5.2L20 13.5H7.2V22.5H5Z"/></g><text x="266.5" y="155.8" font-size="2.5" class="cond" font-weight="600">Control marker</text><g transform="translate(260,159.2) scale(0.20833333333333334)" fill="#1A1A1A"><path fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm-4.4 4 4.4 4.4 4.4-4.4 2.1 2.1-4.4 4.4 4.4 4.4-2.1 2.1-4.4-4.4-4.4 4.4-2.1-2.1 4.4-4.4-4.4-4.4Z"/></g><text x="266.5" y="163.0" font-size="2.5" class="cond" font-weight="600">Civilian Harm</text><g transform="translate(260,166.4) scale(0.20833333333333334)" fill="#1D4E89"><path d="M12 1.5 17.6 22.5h-3L12 12.8 9.4 22.5h-3Z M7.2 9.5h9.6v2H7.2Z M5.6 15.5h12.8v2H5.6Z"/></g><text x="266.5" y="170.20000000000002" font-size="2.5" class="cond" font-weight="600">Reach = state presence</text><g transform="translate(260,173.6) scale(0.20833333333333334)" fill="#B8400E"><path fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21ZM10.4 5.5h3.2l-.5 9h-2.2Zm1.6 11a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z"/></g><text x="266.5" y="177.4" font-size="2.5" class="cond" font-weight="600">Grievance</text><g transform="translate(260,180.8) scale(0.20833333333333334)" fill="#1A1A1A"><circle cx="12" cy="6.8" r="4.3"/><path d="M3.5 22c0-5.6 3.8-8.4 8.5-8.4s8.5 2.8 8.5 8.4Z"/></g><text x="266.5" y="184.60000000000002" font-size="2.5" class="cond" font-weight="600">Support of the people</text><path d="M260,191 h3.2 l-3.2,3.2Z" fill="#1A1A1A"/><text x="264.5" y="194" font-size="2.4" class="cond" font-weight="600">Starting value</text><text x="260" y="200" font-size="2.2" class="cond" fill="#444">(the State Profile card may</text><text x="260" y="203" font-size="2.2" class="cond" fill="#444">change the starting Reach)</text><rect x="304" y="28" width="110" height="263" fill="#F7F4EC" stroke="#bbb" stroke-width="0.3"/><g transform="translate(306,31.4) scale(0.20833333333333334)" fill="#B8400E"><path fill-rule="evenodd" d="M12 3.5A10.5 10.5 0 0 0 1.5 14v1.5h4.2V14a6.3 6.3 0 0 1 12.6 0v1.5h4.2V14A10.5 10.5 0 0 0 12 3.5Z"/><path d="M10.6 15.8 17.6 6.6 13.4 17.2a1.6 1.6 0 1 1-2.8-1.4Z"/></g><text x="312.5" y="35.4" font-size="3.6" class="disp" fill="#B8400E">PRESSURE</text><text x="410" y="35.4" text-anchor="end" font-size="2.4" class="cond" font-weight="600" fill="#333">10 = the Group wins</text><rect x="306.0" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="310.4" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">0</text><rect x="315.4" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="319.79999999999995" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">1</text><rect x="324.8" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="329.2" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">2</text><rect x="334.2" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="338.59999999999997" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">3</text><rect x="343.6" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="348.0" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">4</text><rect x="353.0" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="357.4" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">5</text><rect x="362.4" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="366.79999999999995" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">6</text><rect x="371.8" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="376.2" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">7</text><rect x="381.2" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="385.59999999999997" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">8</text><rect x="390.6" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="395.0" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">9</text><rect x="400.0" y="37.2" width="8.8" height="8.6" rx="0.6" fill="#B8400E" stroke="#B8400E" stroke-width="0.35"/><text x="404.4" y="43.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#fff">10</text><g transform="translate(306,50.4) scale(0.20833333333333334)" fill="#B8400E"><path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4Zm0 3a7.2 7.2 0 1 1 0 14.4 7.2 7.2 0 0 1 0-14.4Z"/><path d="M10.2 7.5h3.6v9h-3.6Z"/></g><text x="312.5" y="54.4" font-size="3.6" class="disp" fill="#B8400E">FUNDS</text><text x="410" y="54.4" text-anchor="end" font-size="2.4" class="cond" font-weight="600" fill="#333">Group money (max 10)</text><rect x="306.0" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="310.4" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">0</text><rect x="315.4" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="319.79999999999995" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">1</text><rect x="324.8" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="329.2" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">2</text><rect x="334.2" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="338.59999999999997" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">3</text><rect x="343.6" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="348.0" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">4</text><rect x="353.0" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="357.4" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">5</text><rect x="362.4" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="366.79999999999995" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">6</text><rect x="371.8" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="376.2" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">7</text><rect x="381.2" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="385.59999999999997" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">8</text><rect x="390.6" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="395.0" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">9</text><rect x="400.0" y="56.2" width="8.8" height="8.6" rx="0.6" fill="#fff" stroke="#B8400E" stroke-width="0.35"/><text x="404.4" y="62.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#B8400E">10</text><g transform="translate(306,69.4) scale(0.20833333333333334)" fill="#1A1A1A"><path fill-rule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm-1.2 4h2.4v6l4.3 2.6-1.2 2-5.5-3.3Z"/></g><text x="312.5" y="73.4" font-size="3.6" class="disp" fill="#1A1A1A">ROUND</text><text x="410" y="73.4" text-anchor="end" font-size="2.4" class="cond" font-weight="600" fill="#333">about 3 years each</text><rect x="306.0" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="314.35" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">1</text><rect x="323.3" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="331.65000000000003" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">2</text><rect x="340.6" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="348.95000000000005" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">3</text><rect x="357.9" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="366.25" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">4</text><rect x="375.2" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="383.55" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">5</text><rect x="392.5" y="75.2" width="16.7" height="8.6" rx="0.6" fill="#fff" stroke="#1A1A1A" stroke-width="0.35"/><text x="400.85" y="81.048" text-anchor="middle" font-size="3.3" class="cond" font-weight="700" fill="#1A1A1A">6</text><text x="306" y="95" font-size="4.4" class="disp">EACH ROUND</text><g transform="translate(306,99) scale(0.25)" fill="#1A1A1A"><path fill-rule="evenodd" d="M2 4h16v15a1.5 1.5 0 0 0 3 0V8h1.5v11a3 3 0 0 1-3 3H4.5A2.5 2.5 0 0 1 2 19.5Zm3 3v4h5V7Zm7 0v1.5h4V7Zm0 3v1.5h4V10ZM5 13v1.5h11V13Zm0 3v1.5h11V16Z"/></g><text x="314.5" y="103.6" font-size="3.6" class="disp">1  EVENT</text><foreignObject x="314.5" y="105.2" width="97" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.0px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">Read the top Event card aloud and do what it says.</div></foreignObject><g transform="translate(306,121) scale(0.25)" fill="#1A1A1A"><path d="M3 5.5 13 2.8l4.6 17.4-10 2.7Z M15.5 3.2 21 4.7l-3.4 12.6Z"/></g><text x="314.5" y="125.6" font-size="3.6" class="disp">2  ACTIONS</text><foreignObject x="314.5" y="127.2" width="97" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.0px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">Take turns: State, Group, State, Group (a Strong State acts once more at the end). Play 1 action card per turn and do it at once. No card twice in a round.</div></foreignObject><g transform="translate(306,143) scale(0.25)" fill="#1A1A1A"><path d="M12 2.5a9.5 9.5 0 0 1 9.1 6.8H23.5l-3.8 4.4-3.8-4.4h2.3A6.6 6.6 0 0 0 5.6 10.4L2.9 9.2A9.5 9.5 0 0 1 12 2.5Zm-7.7 7.8 3.8 4.4H5.8a6.6 6.6 0 0 0 12.6 1l2.7 1.2A9.5 9.5 0 0 1 2.9 14.7H.5Z"/></g><text x="314.5" y="147.6" font-size="3.6" class="disp">3  CHECK</text><foreignObject x="314.5" y="149.2" width="97" height="18"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.0px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">Remove Control where the Group has no units. Group: Funds +2 per Control marker. Update the Group type. Has anyone won?</div></foreignObject><rect x="305" y="167" width="106" height="119" fill="#fff" stroke="#B8400E" stroke-width="0.5"/><g transform="translate(307.5,169) scale(0.20833333333333334)" fill="#B8400E"><path d="M12 2.5 22.5 20.5H1.5Z"/></g><text x="314" y="173" font-size="3.6" class="disp" fill="#B8400E">GROUP TYPE</text><text x="307.5" y="178" font-size="2.7" class="cond" font-weight="600">At every Check, take the first line that applies:</text><rect x="307.5" y="181" width="101" height="9" rx="1" fill="#F6E0D3"/><text x="309.5" y="187" font-size="3.1" class="disp" fill="#B8400E">GUERRILLA</text><text x="406.5" y="187" text-anchor="end" font-size="2.8" class="cond" font-weight="600">holds a Control marker</text><rect x="307.5" y="191.5" width="101" height="9" rx="1" fill="#F6E0D3"/><text x="309.5" y="197.5" font-size="3.1" class="disp" fill="#B8400E">PROTO-GUERRILLA</text><text x="406.5" y="197.5" text-anchor="end" font-size="2.8" class="cond" font-weight="600">3+ units in one Rough region</text><rect x="307.5" y="202.0" width="101" height="9" rx="1" fill="#F6E0D3"/><text x="309.5" y="208.0" font-size="3.1" class="disp" fill="#B8400E">TERRORIST GROUP</text><text x="406.5" y="208.0" text-anchor="end" font-size="2.8" class="cond" font-weight="600">5+ units on the map</text><rect x="307.5" y="212.5" width="101" height="9" rx="1" fill="#F6E0D3"/><text x="309.5" y="218.5" font-size="3.1" class="disp" fill="#B8400E">PROTO-TERRORIST</text><text x="406.5" y="218.5" text-anchor="end" font-size="2.8" class="cond" font-weight="600">anything else</text><foreignObject x="307.5" y="223.0" width="101" height="16"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:2.8px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">Guerrilla types Ambush and can Seize land. Terrorist types Bomb or use Suicide attacks. Your type decides which part of the Attack card you use.</div></foreignObject><rect x="10" y="257" width="290" height="34" fill="#F7F4EC" stroke="#bbb" stroke-width="0.3"/><g transform="translate(13.0,259.5) scale(0.25)" fill="#B8400E"><path d="M12 2.5 22.5 20.5H1.5Z"/></g><text x="21.0" y="264.2" font-size="4.0" class="disp" fill="#B8400E">THE GROUP WINS</text><foreignObject x="13.0" y="267" width="90.66666666666667" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.4px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">At once, if Pressure reaches 10. At a Check, if it holds 3 Control markers.</div></foreignObject><g transform="translate(107.66666666666667,259.5) scale(0.25)" fill="#1D4E89"><path d="M12 1.5 20.5 4.8V11c0 5.6-3.6 9.7-8.5 11.5C7.1 20.7 3.5 16.6 3.5 11V4.8Z"/></g><text x="115.66666666666667" y="264.2" font-size="4.0" class="disp" fill="#1D4E89">THE STATE WINS</text><foreignObject x="107.66666666666667" y="267" width="90.66666666666667" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.4px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">If the Group has not won by the end of Round 6.</div></foreignObject><g transform="translate(202.33333333333334,259.5) scale(0.25)" fill="#1A1A1A"><path d="M1.5 3h13v9.5H7.5L4 16v-3.5H1.5Z M16.5 8h6v9.5h-2V21l-3.5-3.5H9.5V14h7Z"/></g><text x="210.33333333333334" y="264.2" font-size="4.0" class="disp" fill="#1A1A1A">PEACE TALKS</text><foreignObject x="202.33333333333334" y="267" width="90.66666666666667" height="22"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:3.4px;line-height:1.3;font-family:Inter;color:#222;padding-left:.6px">Only when the Peace Talks Event is drawn: if both teams accept a deal at that Check, the game ends in a negotiated settlement.</div></foreignObject><text x="412" y="294.5" text-anchor="end" font-size="2.1" fill="#666">COUNTERRA v2.0. Design: Pablo Pardavila Romero (Universidad Carlos III de Madrid)</text><g id="ov"></g></svg></div></div>
+  </section>
+  <section class="right">
+    <div class="panel last" id="last"></div>
+    <div class="panel insp" id="insp"></div>
+    <div class="panel goal" id="goal"></div>
+    <details class="panel"><summary data-t="howTitle"></summary><div id="how"></div></details>
+  </section>
+  <section class="panel shand" id="shand"></section>
+  <section class="panel logc"><h2 data-t="logTitle"></h2><div class="log" id="log"></div></section>
+</div>
+<script>
+{
+const TXT={
+es:{lblMode:"Modo",lblOrg:"Grupo",lblProf:"Estado",btnNew:"Nueva partida",lblReveal:"Ver unidades ocultas",pressureLbl:"Presión: a 10 gana el Grupo",
+logTitle:"Qué ha pasado y por qué",howTitle:"El juego en un minuto",
+modes:{watch:"Ver partida (paso a paso)",state:"Jugar como Estado",group:"Jugar como Grupo"},
+round:r=>`Ronda ${r} de 6`,funds:f=>`Fondos del Grupo: ${f}`,type:t=>`Tipo: ${t}`,
+goalS:"<b>Estado</b>: gana si el Grupo no ha ganado al final de la ronda 6.",goalG:"<b>Grupo</b>: gana si la Presión llega a 10, o si controla 3 regiones en una Comprobación.",
+phaseEvent:"Fase 1: Evento",phaseAct:"Fase 2: Acciones",phaseCheck:"Fase 3: Comprobación",
+next:"Siguiente paso",apply:"Aplicar evento",nextRound:"Siguiente ronda",
+turnOf:w=>`Turno de: ${w}`,yourTurn:"Tu turno: elige una carta.",aiTurn:"Turno del ordenador. Pulsa «Siguiente paso».",
+pickTarget:"Ahora elige una región resaltada en el mapa.",pickOpt:"Elige una opción:",cancel:"Cancelar",pass:"Pasar",
+noLegal:"No tienes ninguna jugada posible: pasa.",used:"ya usada esta ronda",
+S:"Estado",G:"Grupo",sanct:"Santuario (Varnia)",
+seq:(q,i)=>"Orden: "+q.map((w,k)=>(k===i?"▶ ":"")+(w==="S"?"Estado":"Grupo")).join(", "),
+terr:{U:"Urbana",O:"Abierta",R:"Abrupta",X:"Otro país"},
+reach:"Alcance",grv:"Agravio",sup:"Apoyo",supv:{"-1":"Estado","0":"Neutral","1":"Grupo"},
+over:{G:"Gana el Grupo",S:"Gana el Estado",D:"Acuerdo de paz"},
+talksQ:"Conversaciones de paz: ¿aceptas un acuerdo? Si ambos aceptan, la partida termina.",accept:"Aceptar acuerdo",refuse:"Rechazar",
+moveTitle:"Mover hasta 4 fichas",moveFrom:"Desde",moveTo:"Hacia",moveWhat:"Qué",unit:"Unidad",decoy:"Señuelo",supply:"Reserva (señuelos)",moveAdd:"Añadir movimiento",moveDo:"Mover",moveList:"Movimientos",
+how:`<p><b>Dos equipos.</b> El Estado y un Grupo armado se enfrentan durante 6 rondas (unos 3 años cada una).</p>
+<p><b>Objetivos.</b> El Grupo gana si la <b>Presión</b> llega a 10 o si controla <b>3 regiones</b>. Si no lo consigue en 6 rondas, gana el Estado. Un evento de Conversaciones de paz puede acabar en acuerdo.</p>
+<p><b>La Presión</b> es el coste político del conflicto para el Estado: la suben los ataques del Grupo y también las Ofensivas militares del propio Estado. Solo la Reforma la baja.</p>
+<p><b>Cada ronda:</b> 1) se lee un Evento; 2) turnos alternos: Estado, Grupo, Estado, Grupo (un Estado fuerte juega una vez más); en cada turno se juega 1 de tus 5 cartas, sin repetir carta en la ronda; 3) Comprobación: se pierde el control de regiones vacías, el Grupo cobra 2 fondos por región controlada, se actualiza su tipo y se mira si alguien ha ganado.</p>
+<p><b>El tipo del Grupo</b> no se elige: si controla territorio es guerrilla; si tiene 3+ unidades en una región abrupta, protoguerrilla; si tiene 5+ unidades, grupo terrorista; si no, prototerrorista. Las guerrillas emboscan y toman territorio; los grupos terroristas ponen bombas.</p>
+<p><b>Información oculta.</b> Las unidades del Grupo están boca abajo y algunas son señuelos. Una unidad que ataca queda al descubierto.</p>`,
+types:{"Guerrilla":"Guerrilla","Proto-guerrilla":"Protoguerrilla","Terrorist group":"Grupo terrorista","Proto-terrorist":"Prototerrorista"},
+},
+en:{lblMode:"Mode",lblOrg:"Group",lblProf:"State",btnNew:"New game",lblReveal:"Show hidden units",pressureLbl:"Pressure: at 10 the Group wins",
+logTitle:"What happened and why",howTitle:"The game in one minute",
+modes:{watch:"Watch a game (step by step)",state:"Play as the State",group:"Play as the Group"},
+round:r=>`Round ${r} of 6`,funds:f=>`Group Funds: ${f}`,type:t=>`Type: ${t}`,
+goalS:"<b>State</b>: wins if the Group has not won by the end of Round 6.",goalG:"<b>Group</b>: wins if Pressure reaches 10, or if it holds 3 regions at a Check.",
+phaseEvent:"Phase 1: Event",phaseAct:"Phase 2: Actions",phaseCheck:"Phase 3: Check",
+next:"Next step",apply:"Apply event",nextRound:"Next round",
+turnOf:w=>`Turn: ${w}`,yourTurn:"Your turn: choose a card.",aiTurn:"Computer's turn. Press Next step.",
+pickTarget:"Now pick a highlighted region on the map.",pickOpt:"Choose an option:",cancel:"Cancel",pass:"Pass",
+noLegal:"You have no possible move: pass.",used:"already used this round",
+S:"State",G:"Group",sanct:"Sanctuary (Varnia)",
+seq:(q,i)=>"Order: "+q.map((w,k)=>(k===i?"▶ ":"")+(w==="S"?"State":"Group")).join(", "),
+terr:{U:"Urban",O:"Open",R:"Rough",X:"Abroad"},
+reach:"Reach",grv:"Grievance",sup:"Support",supv:{"-1":"State","0":"Neutral","1":"Group"},
+over:{G:"The Group wins",S:"The State wins",D:"Peace deal"},
+talksQ:"Peace Talks: do you accept a deal? If both teams accept, the game ends.",accept:"Accept deal",refuse:"Refuse",
+moveTitle:"Move up to 4 tokens",moveFrom:"From",moveTo:"To",moveWhat:"What",unit:"Unit",decoy:"Decoy",supply:"Supply (decoys)",moveAdd:"Add move",moveDo:"Move",moveList:"Moves",
+how:`<p><b>Two teams.</b> The State and an Armed Group face each other for 6 rounds (about 3 years each).</p>
+<p><b>Goals.</b> The Group wins if <b>Pressure</b> reaches 10 or it holds <b>3 regions</b>. If it fails within 6 rounds, the State wins. A Peace Talks event can end the game in a deal.</p>
+<p><b>Pressure</b> is the political cost of the conflict for the State: Group attacks raise it, and so do the State's own Military Offensives. Only Reform lowers it.</p>
+<p><b>Each round:</b> 1) read an Event; 2) take turns: State, Group, State, Group (a Strong State acts once more); each turn play 1 of your 5 cards, no card twice per round; 3) Check: lose control of empty regions, the Group earns 2 Funds per controlled region, update its type, see if anyone has won.</p>
+<p><b>The Group's type</b> is not a choice: holding territory makes it a guerrilla; 3+ units in a rough region, a proto-guerrilla; 5+ units, a terrorist group; otherwise a proto-terrorist. Guerrillas ambush and seize land; terrorist groups bomb.</p>
+<p><b>Hidden information.</b> Group units sit face down and some are decoys. A unit that attacks is exposed.</p>`,
+types:{"Guerrilla":"Guerrilla","Proto-guerrilla":"Proto-guerrilla","Terrorist group":"Terrorist group","Proto-terrorist":"Proto-terrorist"},
+}};
+const CARDS={
+S:[["raid","Raid",{es:"Busca en una región no controlada: ve tantas fichas como su INTEL y elimina las unidades descubiertas.",en:"Search a non-controlled region: flip INTEL tokens and remove exposed units."}],
+["off","Military Offensive",{es:"Elimina hasta 3 unidades (2 en terreno abrupto). Sube Agravio y Presión; el apoyo gira hacia el Grupo.",en:"Remove up to 3 units (2 in rough terrain). Grievance and Pressure rise; support shifts to the Group."}],
+["build","Build Presence",{es:"Alcance +1 en una región (máx. 3).",en:"Reach +1 in a region (max 3)."}],
+["reform","Reform",{es:"Donde hay Alcance: Agravio −1, apoyo hacia el Estado, Presión −1.",en:"Where you have Reach: Grievance −1, support to the State, Pressure −1."}],
+["prot","Protect",{es:"Los ataques del Grupo en esa región fallan esta ronda (no los suicidas).",en:"Group attacks there fail this round (not suicide attacks)."}]],
+G:[["rec","Recruit",{es:"Gratis según el Agravio de la región, o pagando 1 fondo por unidad.",en:"Free, by the region's Grievance, or pay 1 Fund per unit."}],
+["move","Move",{es:"Mueve hasta 4 fichas (unidades o señuelos). Se vuelven a ocultar.",en:"Move up to 4 tokens (units or decoys). They hide again."}],
+["funds","Raise Funds",{es:"Saquea la selva o las minas (+3, pero pierdes apoyo) o extorsiona (+2/+3).",en:"Loot the jungle or mines (+3, but lose support) or extort (+2/+3)."}],
+["atk","Attack",{es:"Guerrillas: emboscada. Terroristas: bomba contra fuerzas de seguridad o civiles, o ataque suicida.",en:"Guerrillas: ambush. Terrorists: bomb security forces or civilians, or a suicide attack."}],
+["org","Organise",{es:"Toma una región (solo tipos guerrilleros) o haz propaganda (1 fondo, apoyo hacia ti).",en:"Seize a region (guerrilla types only) or propaganda (1 Fund, support to you)."}]]};
+const REG=[null,
+{n:"The Capital",t:"U",res:null,reach:3,grv:0,sup:-1},{n:"Port City",t:"U",res:"port",reach:2,grv:1,sup:0},
+{n:"Central Plains",t:"O",res:null,reach:2,grv:0,sup:-1},{n:"Oil Corridor",t:"O",res:"oil",reach:1,grv:1,sup:0},
+{n:"Northern Highlands",t:"R",res:null,reach:1,grv:2,sup:0},{n:"Southern Jungle",t:"R",res:"crop",reach:0,grv:1,sup:0},
+{n:"Mining Hills",t:"R",res:"gems",reach:1,grv:2,sup:0},{n:"Border Valley",t:"R",res:null,reach:0,grv:1,sup:0},
+{n:"Sanctuary",t:"X",res:null,reach:0,grv:0,sup:0}];
+const RES={es:{port:"Puerto: extorsión +3",oil:"Oleoducto: extorsión +3",crop:"Cultivo saqueable",gems:"Gemas saqueables"},en:{port:"Port: extort +3",oil:"Pipeline: extort +3",crop:"Lootable crop",gems:"Lootable gems"}};
+const PROF={"Strong Democracy":{reach:{3:1,4:1,5:1,7:1},demo:true,p:0,acts:3},"Weak Democracy":{reach:{},demo:true,p:0,acts:2},
+"Strong Autocracy":{reach:{3:1,4:1,5:1,7:1},demo:false,p:3,acts:3},"Failing Autocracy":{reach:{2:-1,4:-1,5:-1,7:-1},demo:false,p:3,acts:2}};
+const ORG={"Guerrilla":{u:{6:3,5:1},c:[6],f:3},"Proto-guerrilla":{u:{5:3},c:[],f:2},"Terrorist group":{u:{1:2,2:2,3:1},c:[],f:3},"Proto-terrorist":{u:{1:2,2:1,3:1},c:[],f:3}};
+const EVENTS={
+boom:{es:["Auge de materias primas","Si el Grupo tiene una unidad en la selva o las minas: Fondos +2."],en:["Commodity Boom","If the Group has a unit in the jungle or the mines: Funds +2."]},
+scandal:{es:["Escándalo de abusos","Presión +1 por cada marca de Daño causada por el Estado (máx. +3)."],en:["Abuse Scandal","Pressure +1 per State Harm marker (max +3)."]},
+elect:{es:["Elecciones","Democracia: si la Presión es 5+, +1; si no, −1. Autocracia (voto amañado): +1."],en:["Elections","Democracy: if Pressure is 5+, +1; otherwise −1. Autocracy (rigged vote): +1."]},
+leader:{es:["Líder capturado","El Grupo hace 1 acción menos esta ronda."],en:["Leader Captured","The Group takes 1 action fewer this round."]},
+hard:{es:["Escisión de los duros","Esta ronda, las bombas deben ir contra civiles."],en:["Hardliners Split","This round, bombings must target civilians."]},
+talks:{es:["Conversaciones de paz","En la Comprobación, ambos equipos pueden aceptar un acuerdo que termina la partida."],en:["Peace Talks","At the Check, both teams may accept a deal that ends the game."]},
+aid:{es:["Ayuda militar extranjera","El Estado hace 1 acción más esta ronda. Tropas extranjeras: Presión +1."],en:["Foreign Military Aid","The State takes 1 extra action this round. Foreign troops: Pressure +1."]},
+sponsor:{es:["Patrocinador extranjero","Fondos del Grupo +3."],en:["Foreign Sponsor","Group Funds +3."]},
+expel:{es:["El país vecino expulsa al Grupo","Las unidades del Santuario pasan a Border Valley, al descubierto."],en:["Neighbour Expels Group","Sanctuary units move to Border Valley, face up."]},
+amnesty:{es:["Ley de amnistía","El Grupo retira 1 unidad de una región con Alcance 1+ no controlada."],en:["Amnesty Law","The Group removes 1 unit from a region with Reach 1+ that is not controlled."]},
+march:{es:["Marchas por la paz","Presión −2."],en:["Peace Marches","Pressure −2."]},
+crisis:{es:["Crisis económica","Agravio +1 en Port City y Central Plains."],en:["Economic Crisis","Grievance +1 in Port City and Central Plains."]},
+ostari:{es:["Protestas ostari","Agravio +1 en Northern Highlands y Mining Hills."],en:["Ostari Protests","Grievance +1 in Northern Highlands and Mining Hills."]}};
+const EVDECK=["boom","scandal","elect","leader","hard","talks","talks","aid","sponsor","expel","amnesty","march","crisis","ostari"];
+const GT=new Set(["Guerrilla","Proto-guerrilla"]);
+const $=id=>document.getElementById(id);
+let L="es",G=null;
+const T=k=>TXT[L][k];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function rand(){let t=(G.rs=(G.rs+0x6D2B79F5)|0);t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}
+const rnd=n=>Math.floor(rand()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const nm=i=>i===9?T("sanct"):REG[i].n;
+
+function newGame(mode,org,prof){
+  const P=PROF[prof];
+  const R=REG.map((r,i)=>r&&{...r,reach:clamp(r.reach+(P.reach[i]||0),0,3),u:0,exp:0,dec:0,ctrl:false,hS:0,hG:0});
+  for(const [k,n] of Object.entries(ORG[org].u))R[k].u=n;
+  for(const k of ORG[org].c){R[k].ctrl=true;R[k].reach=0}
+  G={rs:(Date.now()*2654435761)|0};const EVS=shuffle([...EVDECK]),RS=G.rs;
+  G={rs:RS,lastCard:null,mode,org,prof,round:1,phase:"event",R,pressure:P.p,funds:ORG[org].f,decoys:4,lost:0,events:EVS,ev:null,mods:{},
+     q:[],qi:0,usedS:[],usedG:[],type:"",log:[],result:null,talks:null,sel:null,mvList:[],reveal:mode!=="state"};
+  G.type=calcType();
+  addLog("C",L==="es"?`Comienza la partida: ${TXT.es.types[org]} contra ${prof}. Presión inicial ${G.pressure}.`:`The game begins: ${org} against ${prof}. Starting Pressure ${G.pressure}.`,
+    L==="es"?"Pulsa «Siguiente paso» para leer el primer evento.":"Press Next step to read the first event.");
+  render();
+}
+function addLog(k,a,b){G.log.unshift({k,a,b:b||""});if(G.log.length>80)G.log.pop()}
+const onmap=()=>G.R.slice(1,9).reduce((s,r)=>s+r.u,0);
+const total=()=>onmap()+G.R[9].u;
+const pool=()=>14-total()-G.lost;
+const ctrlN=()=>G.R.filter(r=>r&&r.ctrl).length;
+const demo=()=>PROF[G.prof].demo;
+function calcType(){
+  if(ctrlN())return "Guerrilla";
+  if(G.R.slice(1,9).some(r=>r.t==="R"&&r.u>=3))return "Proto-guerrilla";
+  if(onmap()>=5)return "Terrorist group";
+  return "Proto-terrorist";
+}
+const shift=(r,d)=>{r.sup=clamp(r.sup+d,-1,1)};
+const intel=r=>clamp(r.reach+(r.sup===-1?1:0)-(r.sup===1?1:0)-(r.t==="R"?1:0),0,3);
+const humanTeam=()=>G.mode==="state"?"S":G.mode==="group"?"G":null;
+const es=()=>L==="es";
+
+/* ---------------- event phase ---------------- */
+function doEvent(){
+  const e=G.events.pop();G.ev=e;G.mods={};const R=G.R;let why="";
+  if(e==="boom"){if(R[6].u||R[7].u){G.funds=Math.min(10,G.funds+2);why=es()?"El Grupo tiene unidades junto a recursos saqueables: +2 fondos.":"The Group has units at lootable resources: +2 Funds."}else why=es()?"El Grupo no está en la selva ni en las minas: no gana nada.":"The Group is not in the jungle or mines: no gain."}
+  if(e==="scandal"){const h=Math.min(3,R.reduce((s,r)=>s+(r?r.hS:0),0));G.pressure+=h;why=es()?`Hay ${h} marcas de Daño del Estado: Presión +${h}.`:`${h} State Harm markers: Pressure +${h}.`}
+  if(e==="elect"){if(demo()){const d=G.pressure>=5?1:-1;G.pressure+=d;why=es()?`Democracia con Presión ${G.pressure-d}: ${d>0?"+1":"−1"}.`:`Democracy at Pressure ${G.pressure-d}: ${d>0?"+1":"−1"}.`}else{G.pressure+=1;why=es()?"Autocracia: unas elecciones amañadas restan legitimidad. +1.":"Autocracy: a rigged vote costs legitimacy. +1."}}
+  if(e==="leader"){G.mods.gMinus=1;why=es()?"El Grupo tendrá una acción menos esta ronda.":"The Group gets one action fewer this round."}
+  if(e==="hard"){G.mods.civ=1;why=es()?"Competencia por radicalidad (outbidding): solo bombas contra civiles.":"Outbidding: only bombings against civilians."}
+  if(e==="talks"){G.mods.talks=1;why=es()?"En la Comprobación se podrá firmar un acuerdo.":"A deal can be signed at the Check."}
+  if(e==="aid"){G.mods.sPlus=1;G.pressure+=1;why=es()?"El Estado juega una vez más; las tropas extranjeras suben la Presión.":"The State acts once more; foreign troops raise Pressure."}
+  if(e==="sponsor"){G.funds=Math.min(10,G.funds+3);why=es()?"+3 fondos para el Grupo.":"+3 Funds for the Group."}
+  if(e==="expel"){const n=R[9].u;R[9].u=0;R[9].exp=0;R[8].u+=n;R[8].exp+=n;why=es()?`${n} unidades vuelven a Border Valley, al descubierto.`:`${n} units return to Border Valley, exposed.`}
+  if(e==="amnesty"){const c=R.map((r,i)=>i).filter(i=>i>0&&i<9&&R[i].u&&R[i].reach>=1&&!R[i].ctrl);if(c.length){const i=c.sort((a,b)=>R[a].u-R[b].u)[0];R[i].u--;R[i].exp=Math.min(R[i].exp,R[i].u);why=es()?`Una unidad deja las armas en ${nm(i)}.`:`One unit lays down arms in ${nm(i)}.`}else why=es()?"Ninguna unidad está al alcance de la amnistía.":"No unit is within reach of the amnesty."}
+  if(e==="march"){G.pressure-=2;why=es()?"La sociedad rechaza la violencia: Presión −2.":"Society rejects violence: Pressure −2."}
+  if(e==="crisis"){R[2].grv=Math.min(3,R[2].grv+1);R[3].grv=Math.min(3,R[3].grv+1);why=es()?"Más agravio en las ciudades y llanuras.":"More grievance in the city and plains."}
+  if(e==="ostari"){R[5].grv=Math.min(3,R[5].grv+1);R[7].grv=Math.min(3,R[7].grv+1);why=es()?"La minoría excluida se moviliza.":"The excluded minority mobilises."}
+  G.pressure=Math.max(0,G.pressure);
+  addLog("E",(es()?"Evento: ":"Event: ")+EVENTS[e][L][0]+". "+EVENTS[e][L][1],why);
+  const s=PROF[G.prof].acts+(G.mods.sPlus||0),g=2-(G.mods.gMinus||0);G.q=[];
+  for(let i=0;i<Math.max(s,g);i++){if(i<s)G.q.push("S");if(i<g)G.q.push("G")}
+  G.qi=0;G.usedS=[];G.usedG=[];G.phase="actions";
+  if(G.pressure>=10)return endGame("G",es()?"La Presión ha llegado a 10.":"Pressure has reached 10.");
+}
+
+/* ---------------- legal moves ---------------- */
+function legal(team,card){
+  const R=G.R,out=[],regs=[1,2,3,4,5,6,7,8];
+  if(team==="S"){
+    if(card==="raid")regs.filter(i=>!R[i].ctrl).forEach(i=>out.push({t:i}));
+    if(card==="off")[...regs,9].forEach(i=>out.push({t:i}));
+    if(card==="build")regs.filter(i=>R[i].reach<3&&!R[i].ctrl).forEach(i=>out.push({t:i}));
+    if(card==="reform")regs.filter(i=>R[i].reach>=1&&!R[i].ctrl).forEach(i=>out.push({t:i}));
+    if(card==="prot")regs.forEach(i=>out.push({t:i}));
+  }else{
+    const g=GT.has(G.type);
+    if(card==="rec"){regs.forEach(i=>{const n=Math.min(3,R[i].grv+(R[i].sup===1?1:0),pool());if(R[i].sup!==-1&&n>0)out.push({t:i,o:"grv",n})});
+      [...regs,9].forEach(i=>{if((R[i].u>0||i===9)&&G.funds>0&&pool()>0)for(let n=1;n<=Math.min(3,G.funds,pool());n++)out.push({t:i,o:"pay",n})})}
+    if(card==="move"&&(total()>0||G.decoys>0))out.push({t:0,o:"move"});
+    if(card==="funds")regs.forEach(i=>{const r=R[i];if(r.u>=1&&(r.res==="crop"||r.res==="gems"))out.push({t:i,o:"loot"});if(r.u>r.reach||r.ctrl&&r.u>0)out.push({t:i,o:"ext"})});
+    if(card==="atk")regs.forEach(i=>{const r=R[i];if(g){if(r.u>=2&&r.reach>=1)out.push({t:i,o:"amb"})}else if(r.u>=1){if(!G.mods.civ)out.push({t:i,o:"sec"});out.push({t:i,o:"civ"});out.push({t:i,o:"sui"})}});
+    if(card==="org")regs.forEach(i=>{const r=R[i];if(g&&!r.ctrl&&r.u>=2&&((r.t==="R"&&r.reach<=1)||(r.t==="O"&&r.reach===0)))out.push({t:i,o:"seize"});if(r.u>=1&&r.sup<1&&G.funds>=1)out.push({t:i,o:"prop"})});
+  }
+  return out;
+}
+const optLabel=m=>({grv:es()?`Por agravio: +${m.n} gratis`:`Grievance: +${m.n} free`,pay:es()?`Pagar ${m.n} fondo${m.n>1?"s":""}: +${m.n}`:`Pay ${m.n} Fund${m.n>1?"s":""}: +${m.n}`,
+  loot:es()?"Saquear (+3, pierdes apoyo)":"Loot (+3, lose support)",ext:es()?"Extorsionar":"Extort",amb:es()?"Emboscada":"Ambush",
+  sec:es()?"Bomba: fuerzas de seguridad":"Bomb security forces",civ:es()?"Bomba: civiles":"Bomb civilians",sui:es()?"Ataque suicida":"Suicide attack",
+  seize:es()?"Tomar la región":"Seize the region",prop:es()?"Propaganda (1 fondo)":"Propaganda (1 Fund)"}[m.o]||"");
+
+/* ---------------- resolve ---------------- */
+function act(team,card,m){
+  const R=G.R,r=R[m.t],cn=CARDS[team].find(c=>c[0]===card)[1];let a="",b="";
+  (team==="S"?G.usedS:G.usedG).push(card);
+  G.lastCard=team+card;
+  if(card==="raid"){const n=intel(r);let hid=r.u-r.exp,rev=0,dec=0;
+    for(let k=0;k<Math.min(n,hid+r.dec);k++){if(rand()<(hid-rev)/Math.max(1,hid-rev+r.dec-dec))rev++;else{dec++}}
+    r.dec-=dec;G.decoys+=dec;const kill=r.exp+rev;r.u-=kill;r.exp=0;
+    a=`${cn} → ${nm(m.t)}: ${es()?`elimina ${kill} unidad(es)`:`removes ${kill} unit(s)`}${dec?(es()?`, descubre ${dec} señuelo(s)`:`, finds ${dec} decoy(s)`):""}.`;
+    b=es()?`INTEL ${n} = Alcance ${r.reach}${r.sup===-1?" +1 (apoyo al Estado)":""}${r.sup===1?" −1 (apoyo al Grupo)":""}${r.t==="R"?" −1 (terreno abrupto)":""}. Se eliminan además las unidades que ya estaban al descubierto.`
+         :`INTEL ${n} = Reach ${r.reach}${r.sup===-1?" +1 (pro-State)":""}${r.sup===1?" −1 (pro-Group)":""}${r.t==="R"?" −1 (rough terrain)":""}. Units already exposed are also removed.`}
+  if(card==="off"){const cap=r.t==="R"?2:3;G.decoys+=r.dec;r.dec=0;const kill=Math.min(cap,r.u);r.u-=kill;r.exp=r.u;
+    let p=demo()?2:1;if(m.t===9)p+=2;else{r.hS++;r.grv=Math.min(3,r.grv+1);shift(r,1)}G.pressure+=p;
+    a=`${cn} → ${nm(m.t)}: ${es()?`elimina ${kill} unidad(es). Presión +${p}`:`removes ${kill} unit(s). Pressure +${p}`}.`;
+    b=m.t===9?(es()?"Atacar el santuario en otro país cuesta 2 de Presión extra.":"Striking the sanctuary abroad costs 2 extra Pressure.")
+      :(es()?`Golpe indiscriminado: Agravio +1, el apoyo gira hacia el Grupo y se pone una marca de Daño. ${demo()?"En democracia la represión cuesta +2 de Presión.":"En autocracia, +1."}${r.t==="R"?" En terreno abrupto solo caen 2 como máximo.":""}`
+           :`Indiscriminate force: Grievance +1, support shifts to the Group, a Harm marker is placed. ${demo()?"In a democracy repression costs +2 Pressure.":"In an autocracy, +1."}${r.t==="R"?" Rough terrain: at most 2 fall.":""}`)}
+  if(card==="build"){r.reach++;a=`${cn} → ${nm(m.t)}: ${es()?"Alcance":"Reach"} ${r.reach}.`;b=es()?"Más presencia del Estado: más información para las redadas y posibilidad de reformar.":"More state presence: better intel for raids, and reform becomes possible."}
+  if(card==="reform"){r.grv=Math.max(0,r.grv-1);shift(r,-1);G.pressure=Math.max(0,G.pressure-1);a=`${cn} → ${nm(m.t)}: ${es()?"Agravio −1, apoyo hacia el Estado, Presión −1":"Grievance −1, support to the State, Pressure −1"}.`;b=es()?"La única forma de bajar la Presión. Solo funciona donde el Estado tiene presencia.":"The only way to lower Pressure. It only works where the state is present."}
+  if(card==="prot"){G.mods.prot=G.mods.prot||[];G.mods.prot.push(m.t);a=`${cn} → ${nm(m.t)}.`;b=es()?"Bombas y emboscadas fallarán aquí esta ronda.":"Bombings and ambushes there fail this round."}
+  if(card==="rec"){if(m.o==="grv"){const n=Math.min(m.n,pool());r.u+=n;a=`${cn} → ${nm(m.t)}: +${n} ${es()?"unidades gratis":"free units"}.`;b=es()?`Agravio ${r.grv}${r.sup===1?" +1 (apoyo al Grupo)":""}: los excluidos se suman. No se puede en regiones a favor del Estado.`:`Grievance ${r.grv}${r.sup===1?" +1 (pro-Group)":""}: the excluded join. Not possible in pro-State regions.`}
+    else{G.funds-=m.n;r.u+=m.n;a=`${cn} → ${nm(m.t)}: +${m.n} ${es()?"unidades pagadas":"paid units"} (${es()?"fondos":"Funds"} ${G.funds}).`;b=es()?"La vía de la codicia: el dinero compra combatientes.":"The greed route: money buys fighters."}}
+  if(card==="funds"){if(m.o==="loot"){G.funds=Math.min(10,G.funds+3);shift(r,-1);a=`${cn} → ${nm(m.t)}: ${es()?"saqueo, +3 fondos":"loot, +3 Funds"}.`;b=es()?"Recursos saqueables: dinero fácil, pero los abusos ponen a la gente del lado del Estado.":"Lootable resources: easy money, but abuses push people toward the State."}
+    else{const g=r.res==="oil"||r.res==="port"?3:2;G.funds=Math.min(10,G.funds+g);a=`${cn} → ${nm(m.t)}: ${es()?`extorsión, +${g} fondos`:`extortion, +${g} Funds`}.`;b=es()?"Para extorsionar hay que superar en número al Alcance del Estado.":"Extortion needs more units than the state's Reach."}}
+  if(card==="atk"){const prot=(G.mods.prot||[]).includes(m.t);
+    if(m.o==="sui"){r.u--;r.exp=Math.min(r.exp,r.u);G.lost++;const p=3+(demo()?1:0);G.pressure+=p;r.hG++;if(r.sup<1)shift(r,-1);a=`${cn} → ${nm(m.t)}: ${es()?`ataque suicida. Presión +${p}`:`suicide attack. Pressure +${p}`}.`;b=es()?`La unidad se pierde para siempre. ${demo()?"Contra una democracia, +1 extra (Pape).":""} Proteger no lo detiene.`:`The unit is lost for good. ${demo()?"Against a democracy, +1 extra (Pape).":""} Protect cannot stop it.`}
+    else{r.exp=Math.min(r.u,r.exp+1);
+      if(prot){a=`${cn} → ${nm(m.t)}: ${es()?"¡frustrado por Proteger!":"foiled by Protect!"}`;b=es()?"Y la unidad atacante queda al descubierto.":"And the attacker is now exposed."}
+      else if(m.o==="civ"){G.pressure+=2;r.hG++;shift(r,-1);a=`${cn} → ${nm(m.t)}: ${es()?"bomba contra civiles. Presión +2":"bomb against civilians. Pressure +2"}.`;b=es()?"Más presión, pero la población se vuelve contra el Grupo (Abrahms). La unidad queda al descubierto.":"More pressure, but people turn against the Group (Abrahms). The unit is exposed."}
+      else{r.reach=Math.max(0,r.reach-1);G.pressure+=1;a=`${cn} → ${nm(m.t)}: ${m.o==="amb"?(es()?"emboscada":"ambush"):(es()?"bomba contra fuerzas de seguridad":"bomb against security forces")}. ${es()?"Alcance −1, Presión +1":"Reach −1, Pressure +1"}.`;b=es()?"Expulsa al Estado de la región. La unidad queda al descubierto.":"It pushes the state out. The unit is exposed."}}}
+  if(card==="org"){if(m.o==="seize"){r.ctrl=true;r.reach=0;a=`${cn} → ${nm(m.t)}: ${es()?"¡el Grupo controla la región!":"the Group now controls the region!"}`;b=es()?"Terreno abrupto y Estado ausente: zona liberada. Ya no se puede hacer redadas aquí; el tipo pasará a guerrilla.":"Rough terrain and an absent state: a liberated zone. No more raids here; the type will become Guerrilla."}
+    else{G.funds--;shift(r,1);a=`${cn} → ${nm(m.t)}: ${es()?"propaganda, apoyo hacia el Grupo":"propaganda, support to the Group"}.`;b=es()?"Gobernanza rebelde: clínicas, radio, tribunales.":"Rebel governance: clinics, radio, courts."}}
+  if(card==="move"){const mv=m.mv||[];let n=0;for(const x of mv){if(x.w==="d"){if(x.f===0){if(G.decoys<1)continue;G.decoys--}else{if(R[x.f].dec<1)continue;R[x.f].dec--}R[x.to].dec++}else{if(R[x.f].u<1)continue;R[x.f].u--;if(R[x.f].exp>0)R[x.f].exp--;R[x.f].exp=Math.min(R[x.f].exp,R[x.f].u);R[x.to].u++}n++}
+    a=`${cn}: ${n} ${es()?"ficha(s) movida(s)":"token(s) moved"}.`;b=es()?"Las fichas movidas vuelven a quedar ocultas.":"Moved tokens are hidden again.";}
+  if(m.t)G.flash=m.t;
+  addLog(team,a,b);
+  G.qi++;
+  if(G.pressure>=10)return endGame("G",es()?"La Presión ha llegado a 10: el Estado cede (coerción).":"Pressure has reached 10: the State gives in (coercion).");
+  if(G.qi>=G.q.length)G.phase="check";
+}
+function pass(team){addLog(team,(team==="S"?T("S"):T("G"))+(es()?" pasa.":" passes."),"");G.qi++;if(G.qi>=G.q.length)G.phase="check"}
+
+/* ---------------- check ---------------- */
+function doCheck(){
+  const R=G.R,lines=[];
+  R.forEach((r,i)=>{if(r&&r.ctrl&&r.u<1){r.ctrl=false;lines.push(es()?`Control perdido en ${nm(i)} (no quedan unidades).`:`Control lost in ${nm(i)} (no units left).`)}});
+  const inc=2*ctrlN();if(inc){G.funds=Math.min(10,G.funds+inc);lines.push(es()?`El Grupo cobra ${inc} fondos de sus zonas controladas.`:`The Group collects ${inc} Funds from controlled regions.`)}
+  const old=G.type;G.type=calcType();
+  lines.push(old!==G.type?(es()?`Cambio de tipo: ${TXT.es.types[old]} → ${TXT.es.types[G.type]}.`:`Type change: ${old} → ${G.type}.`):(es()?`El tipo sigue siendo ${TXT.es.types[G.type]}.`:`The type stays ${G.type}.`));
+  addLog("C",(es()?`Comprobación de la ronda ${G.round}. `:`Round ${G.round} Check. `)+lines.join(" "),es()?"El tipo depende del territorio: controlar región = guerrilla; 3+ unidades en terreno abrupto = protoguerrilla; 5+ unidades = grupo terrorista; si no, prototerrorista.":"Type follows territory: control = Guerrilla; 3+ units in rough terrain = Proto-guerrilla; 5+ units = Terrorist group; else Proto-terrorist.");
+  if(ctrlN()>=3)return endGame("G",es()?"El Grupo controla 3 regiones (victoria territorial).":"The Group holds 3 regions (territorial victory).");
+  if(G.mods.talks){G.phase="talks";return}
+  finishRound();
+}
+function finishRound(){
+  if(G.round>=6)return endGame("S",es()?`El Grupo no ha ganado en 6 rondas: ${total()?"queda contenido":"ha sido desarticulado"}.`:`The Group has not won in 6 rounds: it is ${total()?"contained":"wiped out"}.`);
+  G.round++;G.phase="event";
+}
+function aiTalks(team){
+  const close=G.pressure>=7||ctrlN()>=2,losing=onmap()<=3&&!ctrlN();
+  return team==="S"?(G.pressure>=6||ctrlN()>=2||G.round>=5):(losing||(!close&&G.round>=4));
+}
+function resolveTalks(humanSays){
+  const h=humanTeam();
+  const s=h==="S"?humanSays:aiTalks("S"),g=h==="G"?humanSays:aiTalks("G");
+  addLog("C",(es()?"Conversaciones de paz. Estado: ":"Peace talks. State: ")+(s?(es()?"acepta":"accepts"):(es()?"rechaza":"refuses"))+(es()?". Grupo: ":". Group: ")+(g?(es()?"acepta":"accepts"):(es()?"rechaza":"refuses"))+".",
+    es()?"El acuerdo solo llega si ambos creen que seguir luchando les sale peor (madurez del conflicto, Zartman).":"A deal only comes if both expect worse from fighting on (ripeness, Zartman).");
+  if(s&&g)return endGame("D",es()?"El Grupo deja las armas a cambio de entrar en política.":"The Group lays down arms to enter politics.");
+  finishRound();
+}
+function endGame(w,why){G.result={w,why};G.phase="over";addLog("C",T("over")[w]+". "+why,"");}
+
+/* ---------------- AI ---------------- */
+function aiMove(team){
+  const used=team==="S"?G.usedS:G.usedG,R=G.R,opts=[];
+  for(const [c] of CARDS[team]){if(used.includes(c))continue;for(const m of legal(team,c)){const s=score(team,c,m);if(s>-50)opts.push({c,m,s:s+rand()*1.2})}}
+  opts.sort((a,b)=>b.s-a.s);return opts[0]||null;
+}
+function score(team,c,m){
+  const R=G.R,r=R[m.t]||{};
+  if(team==="S"){const tok=(r.u||0)+(r.dec||0),ratio=tok?r.u/tok:0,pc=demo()?2:1;
+    if(c==="raid")return tok?3*(r.exp+Math.min(intel(r),tok-r.exp)*ratio):-1;
+    if(c==="off"){if(!tok)return -60;const cap=r.t==="R"?2:3;return 3*Math.min(cap,tok*ratio)+(r.ctrl?4:0)-pc*(1.6+Math.max(0,G.pressure-5)*.8)-(m.t===9?3:0)}
+    if(c==="build")return (r.reach===2?2.3:1.5)+(tok?1.2:0)+(r.t==="R"?1:0);
+    if(c==="reform")return 1+r.grv+(r.sup===1?1:0)+(G.pressure>=5?1.5:0);
+    if(c==="prot")return GT.has(G.type)?-1:(tok?1.2+tok*.7:-5);
+  }else{const g=GT.has(G.type);
+    if(c==="rec")return m.o==="grv"?m.n*1.5+(g&&r.t==="R"?1:0):(m.n===Math.min(3,G.funds,pool())?m.n*1.1:-60);
+    if(c==="move"){const mv=aiMoves();m.mv=mv;return mv.length?1.5+mv.length*.6:-60}
+    if(c==="funds")return G.funds>=8?-1:(m.o==="loot"?3:2.3+(r.res?0.5:0));
+    if(c==="atk"){if(m.o==="amb")return 2.8+(r.t==="R"?1:0);if(m.o==="sec")return 2.6+(r.t==="U"?.6:0);if(m.o==="civ")return 2.9+(G.pressure>=7?2:0);if(m.o==="sui")return (demo()?2.6:1.8)+(G.pressure>=6?2:0)}
+    if(c==="org")return m.o==="seize"?9:2.2;
+  }
+  return 0;
+}
+function aiMoves(){
+  const R=G.R,mv=[];let k=0;
+  for(let i=1;i<=9&&k<4;i++){let e=R[i].exp;while(e>0&&k<4){const to=i===8?9:(i===9?8:(GT.has(G.type)?8:5));mv.push({w:"u",f:i,to});e--;k++}}
+  if(GT.has(G.type)&&k<4){const src=[5,6,7,8].sort((a,b)=>R[b].u-R[a].u)[0];const dst=[5,7,8,6,4].filter(i=>i!==src&&!R[i].ctrl&&((R[i].t==="R"&&R[i].reach<=1)||(R[i].t==="O"&&R[i].reach===0)))[0];
+    let spare=R[src].u-(R[src].ctrl?2:0)-mv.filter(x=>x.f===src&&x.w==="u").length;while(dst&&spare>0&&k<4&&R[dst].u+mv.filter(x=>x.to===dst).length<2){mv.push({w:"u",f:src,to:dst});spare--;k++}}
+  let d=G.decoys;while(d>0&&k<4){mv.push({w:"d",f:0,to:[1,2,5,6,7][rnd(5)]});d--;k++}
+  return mv;
+}
+
+/* ---------------- flow ---------------- */
+function step(){
+  if(G.phase==="event"){doEvent()}
+  else if(G.phase==="actions"){const w=G.q[G.qi];if(w===humanTeam())return;const mv=aiMove(w);if(mv)act(w,mv.c,mv.m);else pass(w)}
+  else if(G.phase==="check"){doCheck()}
+  else if(G.phase==="talks"){if(!humanTeam())resolveTalks(false);else return}
+  render();
+}
+
+
+const ICON={"tower": "<path d=\"M12 1.5 17.6 22.5h-3L12 12.8 9.4 22.5h-3Z M7.2 9.5h9.6v2H7.2Z M5.6 15.5h12.8v2H5.6Z\"/>", "alert": "<path fill-rule=\"evenodd\" d=\"M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21ZM10.4 5.5h3.2l-.5 9h-2.2Zm1.6 11a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z\"/>", "person": "<circle cx=\"12\" cy=\"6.8\" r=\"4.3\"/><path d=\"M3.5 22c0-5.6 3.8-8.4 8.5-8.4s8.5 2.8 8.5 8.4Z\"/>", "triangle": "<path d=\"M12 2.5 22.5 20.5H1.5Z\"/>", "flag": "<path d=\"M5 1.5h2.2v1.6H20l-3.2 5.2L20 13.5H7.2V22.5H5Z\"/>", "harm": "<path fill-rule=\"evenodd\" d=\"M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm-4.4 4 4.4 4.4 4.4-4.4 2.1 2.1-4.4 4.4 4.4 4.4-2.1 2.1-4.4-4.4-4.4 4.4-2.1-2.1 4.4-4.4-4.4-4.4Z\"/>", "gauge": "<path fill-rule=\"evenodd\" d=\"M12 3.5A10.5 10.5 0 0 0 1.5 14v1.5h4.2V14a6.3 6.3 0 0 1 12.6 0v1.5h4.2V14A10.5 10.5 0 0 0 12 3.5Z\"/><path d=\"M10.6 15.8 17.6 6.6 13.4 17.2a1.6 1.6 0 1 1-2.8-1.4Z\"/>", "coin": "<path fill-rule=\"evenodd\" d=\"M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4Zm0 3a7.2 7.2 0 1 1 0 14.4 7.2 7.2 0 0 1 0-14.4Z\"/><path d=\"M10.2 7.5h3.6v9h-3.6Z\"/>", "clock": "<path fill-rule=\"evenodd\" d=\"M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21Zm-1.2 4h2.4v6l4.3 2.6-1.2 2-5.5-3.3Z\"/>", "shield": "<path d=\"M12 1.5 20.5 4.8V11c0 5.6-3.6 9.7-8.5 11.5C7.1 20.7 3.5 16.6 3.5 11V4.8Z\"/>", "eye": "<path fill-rule=\"evenodd\" d=\"M12 5C6.5 5 2.6 9 1 12c1.6 3 5.5 7 11 7s9.4-4 11-7c-1.6-3-5.5-7-11-7Zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z\"/>"};
+const CT={"en": {"S1": "Pick a region that is not Controlled.|INTEL = its Reach, +1 if pro-State, −1 if pro-Group, −1 if Rough (0 to 3).|Flip up to INTEL face-down tokens there. Remove every face-up unit there.", "S2": "Pick a region. Flip all tokens there and remove up to 3 units (2 in Rough terrain).|Then: State Harm marker, Grievance +1, Support 1 step toward the Group, Pressure +1 (+2 in a Democracy).|Or strike the Sanctuary: same, but Pressure +2 more.", "S3": "Reach +1 in a region (maximum 3).|Not in a Controlled region.", "S4": "Pick a region with Reach 1 or more that is not Controlled.|Grievance −1, Support 1 step toward the State, Pressure −1.", "S5": "Pick a region. Group Attacks there fail for the rest of this round.|Suicide Attacks are not stopped.", "G1": "Choose one:|GRIEVANCE: in a region that is not pro-State, place units equal to its Grievance (+1 if pro-Group), maximum 3.|MONEY: pay 1 Fund per unit, up to 3, and place them where you already have a unit, or in the Sanctuary.", "G2": "Move up to 4 of your tokens (units or decoys, including decoys from your supply) to any regions. Moved tokens go face down.|The Sanctuary connects only with Border Valley.", "G3": "LOOT: Southern Jungle or Mining Hills, with 1+ unit there. Funds +3; Support 1 step toward the State.|EXTORT: where your units outnumber Reach, or you have Control. Funds +2 (+3 in Oil Corridor or Port City).", "G4": "Flip the attacking unit face up.|GUERRILLA TYPES|Ambush: needs 2+ units and Reach 1+ here. Reach −1, Pressure +1.|TERRORIST TYPES (choose one)|Bomb security forces: Reach −1, Pressure +1.|Bomb civilians: Pressure +2, Group Harm marker, Support 1 step toward the State.|Suicide attack: the unit is lost for good. Pressure +3, Group Harm marker. Protect cannot stop it.", "G5": "Choose one:|SEIZE (guerrilla types only): with 2+ units in a Rough region with Reach 0–1, or an Open region with Reach 0, place a Control marker and set Reach to 0. Never in Urban regions.|PROPAGANDA: pay 1 Fund. Support 1 step toward the Group where you have a unit.", "O1": "Holds territory and fights in the countryside.|SET-UP: Southern Jungle: 3 units and a Control marker (Reach 0). Northern Highlands: 1 unit. Funds 3.", "O2": "A rural insurgency that wants territory but does not hold it yet.|SET-UP: Northern Highlands: 3 units. Funds 2.", "O3": "Clandestine urban cells, with no territory.|SET-UP: The Capital: 2 units. Port City: 2. Central Plains: 1. Funds 3.", "O4": "A small, new clandestine group.|SET-UP: The Capital: 2 units. Port City: 1. Central Plains: 1. Funds 3.", "P1": "STRONG: you take 3 actions per round. Reach +1 in Central Plains, Oil Corridor, Northern Highlands and Mining Hills.|DEMOCRACY: Military Offensives give Pressure +2. Suicide Attacks give +1 more Pressure.|Pressure starts at 0.", "P2": "WEAK: you take 2 actions per round.|DEMOCRACY: Military Offensives give Pressure +2. Suicide Attacks give +1 more Pressure.|Pressure starts at 0.", "P3": "STRONG: you take 3 actions per round. Reach +1 in Central Plains, Oil Corridor, Northern Highlands and Mining Hills.|AUTOCRACY: Military Offensives give Pressure +1.|Pressure starts at 3: the regime is already contested.", "P4": "WEAK: you take 2 actions per round. Reach −1 in Port City, Oil Corridor, Northern Highlands and Mining Hills.|AUTOCRACY: Military Offensives give Pressure +1.|Pressure starts at 3."}, "es": {"S1": "Elige una región que no esté Controlada.|INTEL = su Alcance, +1 si está a favor del Estado, −1 si está a favor del Grupo, −1 si es Abrupta (de 0 a 3).|Da la vuelta a hasta INTEL fichas boca abajo. Elimina todas las unidades boca arriba de esa región.", "S2": "Elige una región. Da la vuelta a todas sus fichas y elimina hasta 3 unidades (2 en terreno Abrupto).|Después: marca de Daño del Estado, Agravio +1, Apoyo 1 paso hacia el Grupo, Presión +1 (+2 en una Democracia).|O ataca el Santuario: igual, pero con Presión +2 más.", "S3": "Alcance +1 en una región (máximo 3).|No en una región Controlada.", "S4": "Elige una región con Alcance 1 o más que no esté Controlada.|Agravio −1, Apoyo 1 paso hacia el Estado, Presión −1.", "S5": "Elige una región. Los Ataques del Grupo allí fallan el resto de la ronda.|Los ataques suicidas no se detienen.", "G1": "Elige una:|AGRAVIO: en una región que no esté a favor del Estado, coloca tantas unidades como su Agravio (+1 si está a favor del Grupo), máximo 3.|DINERO: paga 1 Fondo por unidad, hasta 3, y colócalas donde ya tengas una unidad, o en el Santuario.", "G2": "Mueve hasta 4 de tus fichas (unidades o señuelos, también señuelos de tu reserva) a cualquier región. Las fichas movidas quedan boca abajo.|El Santuario solo conecta con Border Valley.", "G3": "SAQUEAR: Southern Jungle o Mining Hills, con 1+ unidad allí. Fondos +3; Apoyo 1 paso hacia el Estado.|EXTORSIONAR: donde tus unidades superen al Alcance, o tengas el Control. Fondos +2 (+3 en Oil Corridor o Port City).", "G4": "Da la vuelta a la unidad atacante (queda boca arriba).|TIPOS GUERRILLEROS, Emboscada: necesita 2+ unidades y Alcance 1+. Alcance −1, Presión +1.|TIPOS TERRORISTAS (elige una): Bomba contra fuerzas de seguridad: Alcance −1, Presión +1. Bomba contra civiles: Presión +2, Daño, Apoyo hacia el Estado. Ataque suicida: la unidad se pierde; Presión +3; Daño; Proteger no lo detiene.", "G5": "Elige una:|TOMAR (solo tipos guerrilleros): con 2+ unidades en una región Abrupta con Alcance 0–1, o Abierta con Alcance 0, coloca un Control y pon el Alcance a 0. Nunca en Urbanas.|PROPAGANDA: paga 1 Fondo. Apoyo 1 paso hacia el Grupo donde tengas una unidad.", "O1": "Controla territorio y combate en el campo.|PREPARACIÓN: Southern Jungle: 3 unidades y un Control (Alcance 0). Northern Highlands: 1 unidad. Fondos 3.", "O2": "Una insurgencia rural que quiere territorio pero aún no lo tiene.|PREPARACIÓN: Northern Highlands: 3 unidades. Fondos 2.", "O3": "Células urbanas clandestinas, sin territorio.|PREPARACIÓN: The Capital: 2 unidades. Port City: 2. Central Plains: 1. Fondos 3.", "O4": "Un grupo clandestino pequeño y nuevo.|PREPARACIÓN: The Capital: 2 unidades. Port City: 1. Central Plains: 1. Fondos 3.", "P1": "FUERTE: 3 acciones por ronda. Alcance +1 en Central Plains, Oil Corridor, Northern Highlands y Mining Hills.|DEMOCRACIA: las Ofensivas militares dan Presión +2; los ataques suicidas, +1 más.|La Presión empieza en 0.", "P2": "DÉBIL: 2 acciones por ronda.|DEMOCRACIA: las Ofensivas militares dan Presión +2; los ataques suicidas, +1 más.|La Presión empieza en 0.", "P3": "FUERTE: 3 acciones por ronda. Alcance +1 en Central Plains, Oil Corridor, Northern Highlands y Mining Hills.|AUTOCRACIA: las Ofensivas militares dan Presión +1.|La Presión empieza en 3: el régimen ya está cuestionado.", "P4": "DÉBIL: 2 acciones por ronda. Alcance −1 en Port City, Oil Corridor, Northern Highlands y Mining Hills.|AUTOCRACIA: las Ofensivas militares dan Presión +1.|La Presión empieza en 3."}, "echo": {"boom": "cf. the coca boom and FARC finances (1990s)", "scandal": "cf. the GAL death squads (Spain, 1983–87)", "elect": "cf. Spain, March 2004: train bombings three days before an election", "leader": "cf. capture of Abimael Guzmán, Shining Path (Peru, 1992)", "hard": "cf. the Real IRA and the Omagh bombing (1998)", "talks": "cf. Colombia's peace agreement with the FARC (2016)", "aid": "cf. US aid to Colombia under Plan Colombia (2000s)", "sponsor": "cf. Libya and the IRA (1980s)", "expel": "cf. Syria expels PKK leader Öcalan (1998)", "amnesty": "cf. Italy's 'repentance' laws and the Red Brigades (1980s)", "march": "cf. protests after ETA killed Miguel Ángel Blanco (Spain, 1997)", "O1": "cf. FARC (Colombia), LTTE (Sri Lanka)", "O2": "cf. Shining Path in 1980 (Peru)", "O3": "cf. ETA (Spain), Red Brigades (Italy)", "O4": "cf. GRAPO (Spain), Weather Underground (USA)", "P1": "cf. United Kingdom vs. the IRA; Spain vs. ETA", "P2": "cf. Peru in the 1980s; Sri Lanka", "P3": "cf. Algeria and Egypt in the 1990s", "P4": "cf. Central African Republic; Chad"}};
+Object.assign(TXT.es,{subtitle:"Mesa de juego interactiva: el mismo tablero y las mismas cartas que el juego impreso",fit:"Ajustar",boardHint:"Toca una región para ver qué significa cada marcador.",
+ back:"⟲ Atrás",phases:["1 Evento","3 Comprobación"],nowEvent:"Toca «Siguiente paso» para robar la carta de Evento.",nowCheck:"Toca «Siguiente paso»: el Grupo cobra, se actualiza su tipo y se mira si alguien ha ganado.",
+ nowAI:w=>`Juega el ordenador (${w}). Toca «Siguiente paso» para ver qué carta juega.`,nowYou:"Te toca: elige una carta de tu mano (abajo o arriba, en tu lado de la mesa).",
+ nowTarget:"Ahora toca en el tablero una región resaltada en amarillo.",lastTitle:"Última jugada",inspTitle:"Región",inspNone:"Toca una región del tablero.",
+ cantNow:"no se puede jugar ahora",usedR:"ya usada",playedSt:"JUGADA",deckS:"ACCIÓN DEL ESTADO",deckG:"ACCIÓN DEL GRUPO",
+ deckTitle:"Mazo de Eventos",left:n=>`quedan ${n}`,evBack:"EVENTOS",noEvent:"Aún no se ha robado ningún Evento.",setupTitle:"Cartas de preparación",
+ handS:"Mano del Estado",handG:"Mano del Grupo",acts:n=>`${n} acciones por ronda`,deckE:"EVENTO",deckO:"ORGANIZACIÓN",deckP:"PERFIL DEL ESTADO",echo:"Eco real:",replay:"Al deshacer y volver a avanzar se repite exactamente la misma jugada."});
+Object.assign(TXT.en,{subtitle:"Interactive game table: the same board and cards as the printed game",fit:"Fit",boardHint:"Tap a region to see what each marker means.",
+ back:"⟲ Back",phases:["1 Event","3 Check"],nowEvent:"Press Next step to draw the Event card.",nowCheck:"Press Next step: the Group collects income, its type is updated, and we check for a winner.",
+ nowAI:w=>`The computer plays (${w}). Press Next step to see which card it plays.`,nowYou:"Your turn: pick a card from your hand (on your side of the table).",
+ nowTarget:"Now tap a region highlighted in yellow on the board.",lastTitle:"Last move",inspTitle:"Region",inspNone:"Tap a region on the board.",
+ cantNow:"can't be played now",usedR:"already used",playedSt:"PLAYED",deckS:"STATE ACTION",deckG:"GROUP ACTION",
+ deckTitle:"Event deck",left:n=>`${n} left`,evBack:"EVENTS",noEvent:"No Event drawn yet.",setupTitle:"Set-up cards",
+ handS:"State's hand",handG:"Group's hand",acts:n=>`${n} actions per round`,deckE:"EVENT",deckO:"ORGANIZATION",deckP:"STATE PROFILE",echo:"Real-world echo:",replay:"Undo, then step forward again, and the same move is replayed exactly."});
+const H=[];let zoom=innerWidth<700?2.4:1,insp=null;
+const save=()=>{H.push(JSON.stringify(G));if(H.length>300)H.shift()};
+function undo(){if(!H.length)return;G=JSON.parse(H.pop());G.sel=null;render()}
+
+/* ---------------- board geometry (mm, as printed) ---------------- */
+const X0=10,Y0=30,CW=82,RH=74;
+const CELL={5:[0,0],7:[1,0],8:[2,0],3:[0,1],1:[1,1],4:[2,1],2:[0,2],6:[1,2]};
+function geo(i){
+  if(i===9)return{ux:264.5,uy:59,uw:31,uh:29.5,cell:[262.5,41,35,50]};
+  const [c,r]=CELL[i],wide=i===6;let x=X0+c*CW+4.5+(wide?CW/2:0),y=Y0+r*RH+4.5;
+  let ux=x-0.5,uw=74;if(wide){ux=x-CW/2-1;uw=74+CW/2}
+  return{x,y,ux,uy:y+17.5,uw,uh:16,ty:y+35.2,cell:[X0+c*CW+1,Y0+r*RH+1,(wide?2*CW:CW)-2,RH-2]};
+}
+const ic=(n,x,y,s,col)=>`<g transform="translate(${x},${y}) scale(${s/24})" fill="${col}">${ICON[n]}</g>`;
+function marker(x,y,w,h,bg,icon){const s=Math.min(w,h)-1.4;return `<rect x="${x+(w-s)/2}" y="${y+(h-s)/2}" width="${s}" height="${s}" rx="1" fill="${bg}" stroke="#fff" stroke-width=".4"/>`+ic(icon,x+(w-s)/2+s*.14,y+(h-s)/2+s*.14,s*.72,"#fff")}
+function tok(kind,x,y,s){
+  if(kind==="down")return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx=".8" fill="#fff" stroke="#666" stroke-width=".35"/><text x="${x+s/2}" y="${y+s*.72}" text-anchor="middle" font-size="${s*.6}" fill="#777" font-weight="800">?</text>`;
+  if(kind==="u"||kind==="x")return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx=".8" fill="#B8400E" ${kind==="x"?'stroke="#e0a800" stroke-width="1"':''}/>`+ic("triangle",x+s*.18,y+s*.15,s*.64,"#fff");
+  if(kind==="d")return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx=".8" fill="#fff" stroke="#B8400E" stroke-width=".5" stroke-dasharray="1 .6"/><text x="${x+s/2}" y="${y+s*.72}" text-anchor="middle" font-size="${s*.55}" fill="#B8400E" font-weight="800">D</text>`;
+  if(kind==="c")return `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx=".8" fill="#B8400E"/>`+ic("flag",x+s*.15,y+s*.12,s*.7,"#fff");
+  if(kind==="hS"||kind==="hG")return ic("harm",x+s*.1,y+s*.1,s*.8,kind==="hS"?"#1D4E89":"#B8400E");
+  return "";
+}
+function overlay(){
+  const R=G.R;let o="";const legalSet=new Set(G.sel&&!G.sel.t?G.sel.opts.map(x=>x.t):[]);
+  for(let i=1;i<=9;i++){const g=geo(i),r=R[i];
+    if(i<9){const bx=k=>g.x+17+k*(11.5+.8),bs=k=>g.x+17+k*(15.5+.8);
+      o+=marker(bx(r.reach),g.ty,11.5,9.2,"#1D4E89","tower");
+      o+=marker(bx(r.grv),g.ty+10.2,11.5,9.2,"#B8400E","alert");
+      o+=marker(bs(r.sup+1),g.ty+20.4,15.5,9.2,"#111","person");
+      if((G.mods.prot||[]).includes(i))o+=ic("shield",g.ux+g.uw-6.5,g.uy+.6,5.4,"#1D4E89");}
+    const items=[];if(r.ctrl)items.push("c");const hid=Math.max(0,r.u-r.exp);
+    if(G.reveal){for(let k=0;k<hid;k++)items.push("u");for(let k=0;k<r.dec;k++)items.push("d")}else for(let k=0;k<hid+r.dec;k++)items.push("down");
+    for(let k=0;k<r.exp;k++)items.push("x");for(let k=0;k<r.hS;k++)items.push("hS");for(let k=0;k<r.hG;k++)items.push("hG");
+    const s=5.6,per=Math.max(1,Math.floor((g.uw-2)/(s+.7)));
+    items.forEach((k,n)=>{o+=tok(k,g.ux+1.2+(n%per)*(s+.7),g.uy+(i===9?1:3)+Math.floor(n/per)*(s+.6),s)});
+    const [cx,cy,cw,ch]=g.cell;
+    if(legalSet.has(i))o+=`<rect class="legal" x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`;
+    if(G.flashR===i)o+=`<rect class="flash" x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="2"/>`;
+    if(insp===i)o+=`<rect x="${cx+.6}" y="${cy+.6}" width="${cw-1.2}" height="${ch-1.2}" rx="2" fill="none" stroke="#111" stroke-width=".6" stroke-dasharray="2 1.2"/>`;
+    o+=`<rect class="hit" data-i="${i}" x="${cx}" y="${cy}" width="${cw}" height="${ch}"/>`;
+  }
+  o+=marker(306+Math.min(10,G.pressure)*9.4,37.2,8.8,8.6,"#B8400E","gauge");
+  o+=marker(306+Math.min(10,G.funds)*9.4,56.2,8.8,8.6,"#B8400E","coin");
+  o+=marker(306+(G.round-1)*17.3,75.2,16.7,8.6,"#111","clock");
+  const ph={event:0,actions:1,check:2,talks:2,over:2}[G.phase];
+  o+=`<rect x="304" y="${97.5+ph*22}" width="108" height="21" rx="2" fill="rgba(224,168,0,.18)" stroke="#e0a800" stroke-width="1"/>`;
+  const ti=["Guerrilla","Proto-guerrilla","Terrorist group","Proto-terrorist"].indexOf(G.type);
+  o+=`<rect x="307.5" y="${181+ti*10.5}" width="101" height="9" rx="1" fill="none" stroke="#e0a800" stroke-width="1"/>`+ic("triangle",402,182+ti*10.5,7,"#B8400E");
+  $("ov").innerHTML=o;
+}
+
+/* ---------------- cards, decks, hands ---------------- */
+const CID={raid:"S1",off:"S2",build:"S3",reform:"S4",prot:"S5",rec:"G1",move:"G2",funds:"G3",atk:"G4",org:"G5"};
+const paras=t=>t.split("|").map(p=>`<p>${esc(p)}</p>`).join("");
+function printed(cls,deck,title,text,echo,extra="",attrs=""){
+  return `<div class="card ${cls}" ${attrs}><div class="band"><small>${deck}</small><b>${esc(title)}</b></div><div class="body">${extra}${paras(text)}</div>${echo?`<div class="echo"><b>${T("echo")}</b> ${esc(echo)}</div>`:""}</div>`;
+}
+function handHTML(w){
+  const h=humanTeam(),mine=G.phase==="actions"&&G.q[G.qi]===w&&w===h,used=w==="S"?G.usedS:G.usedG;
+  const prof=PROF[G.prof],info=w==="S"?`${esc(G.prof)}: ${T("acts")(prof.acts)}`:`${T("type")(T("types")[G.type])}, ${T("funds")(G.funds)}`;
+  const on=G.phase==="actions"&&G.q[G.qi]===w;
+  const cards=CARDS[w].map(([k,n])=>{const u=used.includes(k),can=mine&&!u&&legal(w,k).length>0;
+    const why=u?"":(mine&&!can?`<p class="why">${T("cantNow")}</p>`:"");
+    const cls=[w,can?"can":"",u?"played":"",G.lastCard===w+k&&u?"justnow":"",G.sel&&G.sel.c===k?"sel":"",mine&&!can&&!u?"off":""].join(" ");
+    return `<button class="card ${cls}" data-c="${k}" data-st="${T("playedSt")}" ${can?"":"tabindex=\"-1\""}><div class="band"><small>${w==="S"?T("deckS"):T("deckG")}</small><b>${n}</b></div><div class="body">${why}${paras(CT[L][CID[k]])}</div></button>`}).join("");
+  return `<div class="side-h ${w} ${on?"on":""}"><h2>${w==="S"?T("handS"):T("handG")}</h2><span class="chipx">${info}</span></div><div class="hand">${cards}</div>`;
+}
+function renderDecks(){
+  const n=G.events.length,e=G.ev;
+  const pile=`<div class="pile">${Array.from({length:Math.min(5,Math.max(1,n))},(_,k)=>`<span style="transform:translate(${k*2}px,${-k*2}px)">${k===Math.min(5,Math.max(1,n))-1?T("evBack"):""}</span>`).join("")}<b>${T("left")(n)}</b></div>`;
+  const face=e?printed("E",T("deckE"),EVENTS[e][L][0],EVENTS[e][L][1],CT.echo[e]||""):`<p class="tag">${T("noEvent")}</p>`;
+  $("decks").innerHTML=pile+face;
+  const oid={"Guerrilla":"O1","Proto-guerrilla":"O2","Terrorist group":"O3","Proto-terrorist":"O4"}[G.org],pid={"Strong Democracy":"P1","Weak Democracy":"P2","Strong Autocracy":"P3","Failing Autocracy":"P4"}[G.prof];
+  $("setup").innerHTML=printed("O",T("deckO"),T("types")[G.org],CT[L][oid],CT.echo[oid])+printed("P",T("deckP"),G.prof,CT[L][pid],CT.echo[pid]);
+}
+
+/* ---------------- panels ---------------- */
+const TERR={es:{U:"Urbana: nunca se puede controlar; aquí el Grupo solo puede actuar como célula clandestina.",O:"Abierta: solo se puede controlar si el Estado no tiene Alcance (0).",R:"Abrupta (montaña, selva): las redadas ven menos (INTEL −1) y las ofensivas eliminan como máximo 2 unidades.",X:"Fuera del país: solo una Ofensiva militar llega aquí, con +2 de Presión extra. Solo conecta con Border Valley."},
+ en:{U:"Urban: can never be controlled; here the Group can only act as clandestine cells.",O:"Open: can be controlled only if the State has no Reach (0).",R:"Rough (mountains, jungle): raids see less (INTEL −1) and offensives remove at most 2 units.",X:"Abroad: only a Military Offensive reaches it, at +2 extra Pressure. Connects only with Border Valley."}};
+function renderInsp(){
+  const el=$("insp"),i=insp;if(!i){el.innerHTML=`<h2>${T("inspTitle")}</h2><p class="tag">${T("inspNone")}</p>`;return}
+  const r=G.R[i],e=es(),hid=Math.max(0,r.u-r.exp);
+  const units=G.reveal?(e?`${r.u} unidad(es), ${r.exp} al descubierto; ${r.dec} señuelo(s)`:`${r.u} unit(s), ${r.exp} exposed; ${r.dec} decoy(s)`)
+    :(e?`${hid+r.dec} ficha(s) boca abajo (unidades o señuelos), ${r.exp} unidad(es) al descubierto`:`${hid+r.dec} face-down token(s) (units or decoys), ${r.exp} exposed unit(s)`);
+  let rows=`<dt>${e?"Terreno":"Terrain"}</dt><dd>${TERR[L][r.t]}</dd>`;
+  if(i<9){const mob=r.sup===-1?0:Math.min(3,r.grv+(r.sup===1?1:0));
+    rows+=`<dt>${T("reach")} ${r.reach}</dt><dd>${e?`Presencia del Estado (0–3). Una redada aquí vería ${intel(r)} ficha(s).`:`State presence (0–3). A raid here would see ${intel(r)} token(s).`}</dd>
+    <dt>${T("grv")} ${r.grv}</dt><dd>${e?(r.sup===-1?"Población a favor del Estado: el Grupo no puede reclutar gratis aquí.":`El Grupo puede reclutar aquí ${mob} unidad(es) gratis.`):(r.sup===-1?"People back the State: the Group cannot recruit for free here.":`The Group can recruit ${mob} free unit(s) here.`)}</dd>
+    <dt>${T("sup")}</dt><dd>${T("supv")[r.sup]}${e?". Cambia con reformas, propaganda, saqueos y violencia.":". Changes with reform, propaganda, looting and violence."}</dd>`;
+    if(r.res)rows+=`<dt>${e?"Recurso":"Resource"}</dt><dd>${RES[L][r.res]}</dd>`}
+  rows+=`<dt>${e?"Fichas":"Tokens"}</dt><dd>${units}${r.ctrl?(e?". <b>Controlada por el Grupo</b>: no admite redadas.":". <b>Controlled by the Group</b>: no raids possible."):""}</dd>`;
+  if(r.hS||r.hG)rows+=`<dt>${e?"Daños":"Harm"}</dt><dd>${e?`Causados por el Estado: ${r.hS}. Por el Grupo: ${r.hG}.`:`Caused by the State: ${r.hS}. By the Group: ${r.hG}.`}</dd>`;
+  el.innerHTML=`<h2>${i<9?i+" ":""}${esc(nm(i))}</h2><dl>${rows}</dl>`;
+}
+function renderTurn(){
+  const el=$("turn"),h=humanTeam(),e=es();
+  const chips=[`<span class="chip ${G.phase==="event"?"on":"done"}">${T("phases")[0]}</span>`];
+  (G.q.length&&G.phase!=="event"?G.q:Array.from({length:PROF[G.prof].acts+2},(_,k)=>k%2?"G":"S").slice(0,PROF[G.prof].acts===3?5:4)).forEach((w,k)=>{const st=G.phase==="actions"?(k===G.qi?"on":(k<G.qi?"done":"")):(G.phase==="event"?"":"done");chips.push(`<span class="chip ${w} ${st}">${w==="S"?T("S"):T("G")}</span>`)});
+  chips.push(`<span class="chip ${["check","talks"].includes(G.phase)?"on":""}">${T("phases")[1]}</span>`);
+  const head=`<h2>${T("round")(G.round)}</h2><div class="steps">${chips.join("")}</div>`;
+  const back=`<button id="bk" ${H.length?"":"disabled"} title="${T("replay")}">${T("back")}</button>`;
+  let body="";
+  if(G.phase==="over")body=`<p class="now">${T("over")[G.result.w]}</p><p>${esc(G.result.why)}</p><div class="go"><button class="pri" id="again">${T("btnNew")}</button>${back}</div>`;
+  else if(G.phase==="event"||G.phase==="check"||(G.phase==="talks"&&!h)){
+    const msg=G.phase==="event"?T("nowEvent"):G.phase==="check"?T("nowCheck"):(e?"Conversaciones de paz: cada bando decide si acepta un acuerdo.":"Peace talks: each side decides whether to accept a deal.");
+    body=`<p class="now">${msg}</p><div class="go"><button class="pri" id="go">${T("next")} ▶</button>${back}</div>`}
+  else if(G.phase==="talks")body=`<p class="now">${T("talksQ")}</p><div class="go"><button class="pri" id="ya">${T("accept")}</button><button id="no">${T("refuse")}</button>${back}</div>`;
+  else{const w=G.q[G.qi],used=w==="S"?G.usedS:G.usedG;
+    if(w!==h)body=`<p class="now ${w}">${T("nowAI")(w==="S"?T("S"):T("G"))}</p><div class="go"><button class="pri" id="go">${T("next")} ▶</button>${back}</div>`;
+    else{const any=CARDS[w].some(([k])=>!used.includes(k)&&legal(w,k).length);let extra="";
+      if(G.sel&&G.sel.c==="move")extra=moveUI();
+      else if(G.sel&&G.sel.t){const os=G.sel.opts.filter(o=>o.t===G.sel.t);extra=`<p><b>${esc(nm(G.sel.t))}</b>: ${T("pickOpt")}</p><div class="opts">${os.map((o,k)=>`<button class="pri" data-o="${k}">${esc(optLabel(o))}</button>`).join("")}<button id="cx">${T("cancel")}</button></div>`}
+      else if(G.sel)extra=`<p class="now">${T("nowTarget")}</p><button id="cx">${T("cancel")}</button>`;
+      body=`<p class="now ${w}">${any?(G.sel?"":T("nowYou")):T("noLegal")}</p><div class="go">${any?"":`<button class="pri" id="ps">${T("pass")}</button>`}${back}</div>${extra}`}}
+  el.innerHTML=head+body;bind();
+}
+function moveUI(){
+  const R=G.R,fr=[`<option value="0">${T("supply")} (${G.decoys})</option>`].concat([1,2,3,4,5,6,7,8,9].filter(i=>R[i].u+R[i].dec>0).map(i=>`<option value="${i}">${esc(nm(i))} (${R[i].u}▲ ${R[i].dec}D)</option>`)).join("");
+  const to=[1,2,3,4,5,6,7,8,9].map(i=>`<option value="${i}">${esc(nm(i))}</option>`).join("");
+  const list=G.mvList.map(x=>`${x.w==="u"?T("unit"):T("decoy")}: ${x.f?esc(nm(x.f)):T("supply")} → ${esc(nm(x.to))}`).join("<br>");
+  return `<h2 style="margin-top:12px">${T("moveTitle")}</h2><div class="mv"><label>${T("moveFrom")}<select id="mf">${fr}</select></label><label>${T("moveTo")}<select id="mt">${to}</select></label>
+  <label>${T("moveWhat")}<select id="mw"><option value="u">${T("unit")}</option><option value="d">${T("decoy")}</option></select></label><button id="ma" ${G.mvList.length>=4?"disabled":""}>${T("moveAdd")}</button></div>
+  <p class="tag">${T("moveList")} (${G.mvList.length}/4):<br>${list||"—"}</p><div class="opts"><button class="pri" id="md" ${G.mvList.length?"":"disabled"}>${T("moveDo")}</button><button id="cx">${T("cancel")}</button></div>`;
+}
+function bind(){
+  const w=G.q[G.qi],on=(id,f)=>{const b=$(id);if(b)b.onclick=f};
+  on("bk",undo);on("go",()=>{save();step()});on("again",()=>{H.length=0;newGame(G.mode,G.org,G.prof)});
+  on("ya",()=>{save();resolveTalks(true);render()});on("no",()=>{save();resolveTalks(false);render()});
+  on("ps",()=>{save();pass(w);G.sel=null;render();aiAuto()});on("cx",()=>{G.sel=null;render()});
+  document.querySelectorAll(".hand .card.can").forEach(b=>b.onclick=()=>{const c=b.dataset.c;G.sel={c,opts:legal(w,c),t:null};if(c==="move")G.mvList=[];render();$("turn").scrollIntoView({block:"nearest"})});
+  document.querySelectorAll("#turn [data-o]").forEach(b=>b.onclick=()=>{const os=G.sel.opts.filter(o=>o.t===G.sel.t),m=os[+b.dataset.o],c=G.sel.c;G.sel=null;save();act(w,c,m);insp=m.t||insp;render();aiAuto()});
+  if(G.sel&&G.sel.c==="move")bindMove(w);
+}
+function bindMove(w){
+  $("ma").onclick=()=>{const f=+$("mf").value,to=+$("mt").value,wh=$("mw").value,R=G.R;
+    const uU=G.mvList.filter(x=>x.f===f&&x.w==="u").length,uD=G.mvList.filter(x=>x.f===f&&x.w==="d").length;
+    if(f===to)return;if((f===9&&to!==8)||(to===9&&f!==8))return flashMsg(es()?"El Santuario solo conecta con Border Valley.":"The Sanctuary connects only with Border Valley.");
+    if(wh==="u"&&(f===0||R[f].u-uU<1))return flashMsg(es()?"No hay unidades ahí.":"No units there.");
+    if(wh==="d"&&(f===0?G.decoys-uD<1:R[f].dec-uD<1))return flashMsg(es()?"No hay señuelos ahí.":"No decoys there.");
+    G.mvList.push({w:wh,f,to});render()};
+  $("md").onclick=()=>{const mv=G.mvList;G.sel=null;G.mvList=[];save();act(w,"move",{t:0,o:"move",mv});render();aiAuto()};
+}
+function render(){
+  document.documentElement.lang=L;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=T(e.dataset.t));
+  $("mode").innerHTML=Object.entries(T("modes")).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");$("mode").value=G.mode;
+  $("org").innerHTML=Object.keys(ORG).map(k=>`<option value="${k}">${esc(T("types")[k])}</option>`).join("");$("org").value=G.org;
+  $("prof").innerHTML=Object.keys(PROF).map(k=>`<option value="${k}">${k}</option>`).join("");$("prof").value=G.prof;
+  $("reveal").checked=G.reveal;$("how").innerHTML=T("how");
+  $("goal").innerHTML=`<h2>${es()?"Objetivos":"Goals"}</h2><div class="g">${T("goalG")}</div><div class="s">${T("goalS")}</div>`;
+  $("bin").style.width=(zoom*100)+"%";
+  if(G.phase==="event"&&G.lastCard&&!G.usedS.length&&!G.usedG.length)G.lastCard=null;
+  G.flashR=G.flash;G.flash=null;
+  overlay();renderTurn();renderInsp();renderDecks();
+  $("ghand").innerHTML=handHTML("G");$("shand").innerHTML=handHTML("S");bind();
+  const l=G.log[0];$("last").className="panel last "+(l?l.k:"");
+  $("last").innerHTML=`<h2>${T("lastTitle")}</h2>`+(l?`<div class="big">${esc(l.a)}</div>${l.b?`<div class="why">${esc(l.b)}</div>`:""}`:"");
+  $("log").innerHTML=G.log.slice(1).map(l=>`<div class="${l.k}">${esc(l.a)}${l.b?`<em>${esc(l.b)}</em>`:""}</div>`).join("");
+
+}
+function flashMsg(s){addLog("C",s,"");render()}
+function aiAuto(){if(G.phase==="actions"&&humanTeam()&&G.q[G.qi]!==humanTeam()){setTimeout(()=>{if(G.phase==="actions"&&G.q[G.qi]!==humanTeam()){save();step()}},800)}}
+$("bin").addEventListener("click",e=>{const t=e.target.closest(".hit");if(!t)return;const i=+t.dataset.i;
+  if(G.sel&&!G.sel.t&&G.sel.opts.some(o=>o.t===i)){G.sel.t=i;const os=G.sel.opts.filter(o=>o.t===i);insp=i;
+    if(os.length===1&&G.sel.c!=="rec"){const c=G.sel.c,w=G.q[G.qi];G.sel=null;save();act(w,c,os[0]);render();aiAuto();return}}
+  else insp=i;render()});
+$("zi").onclick=()=>{zoom=Math.min(4,zoom*1.25);render()};$("zo").onclick=()=>{zoom=Math.max(1,zoom/1.25);render()};$("zf").onclick=()=>{zoom=1;render()};
+$("newg").onclick=()=>{H.length=0;newGame($("mode").value,$("org").value,$("prof").value)};
+$("mode").onchange=()=>{H.length=0;newGame($("mode").value,$("org").value,$("prof").value)};
+$("reveal").onchange=()=>{G.reveal=$("reveal").checked;render()};
+$("lang").onchange=()=>{L=$("lang").value;try{localStorage.setItem("ctr-lang",L)}catch(e){}render()};
+function start(data){
+  try{const s=localStorage.getItem("ctr-lang");if(s)L=s}catch(e){}
+  $("lang").value=L;
+  if(data&&data.R){G=data;render()}else{newGame("watch","Terrorist group","Weak Democracy");insp=1;render()}
+  if(location.hash==="#selftest"){const out={};let same=0;for(let n=0;n<200;n++){newGame("watch",Object.keys(ORG)[n%4],Object.keys(PROF)[(n>>2)%4]);let g=0;
+      while(G.phase!=="over"&&g++<200){save();step();if(n<20&&g%3===0){const a=JSON.stringify(G);undo();save();step();if(JSON.stringify(G)===a)same++;else same-=1000}}out[G.result.w]=(out[G.result.w]||0)+1}
+    document.title="SELFTEST "+JSON.stringify(out)+" replay-identical "+same}
+}
+start({});
+}
+</script>
+</body>
+</html>
